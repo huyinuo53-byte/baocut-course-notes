@@ -79,7 +79,7 @@ reading_status 使用 unread/abstract_only/partial/full/blocked/out_of_scope；�
 正文沿用 notes v2：
 
 - `sections[].editor_notes`：在对应课堂论证旁写“论文补充 [paper-001，v1，物理页3，式2]：……”；来源网页链接及详细方法写入 `supplements`。
-- `supplements[]`：用 title/text/source_label/source_url/pages 表达独立补充，source_label 标“课程推荐论文，非课堂口述”；网页不写 pages。text 中给材料 ID、章节/图号、实验口径、局限及关联课堂章节。每篇保留有实际学习价值的内容，不能仅列标题与 URL；条目独立标注来源，通过 notes 的 `flow` 放进相关知识点，不要求单列文末补充区。
+- `supplements[]`：用 title/text/terms/source_label/source_url/pages 表达独立补充，source_label 标“课程推荐论文，非课堂口述”；网页不写 pages。text 中给材料 ID、章节/图号、实验口径、局限及关联课堂章节，**并务必在每条 `supplements[j]` 的 `terms` 字段列出 2–4 个原文精确出现的关键词或核心结论短句**（渲染为紫底高亮粗体，严禁长段总结没有任何加粗重点）。每篇保留有实际学习价值的内容，不能仅列标题与 URL；条目独立标注来源，通过 notes 的 `flow` 放进相关知识点，不要求单列文末补充区。
 - 论文插图使用已支持的 `pdf_page`，放在相关节的 frames 中，caption 明确“论文补充”、材料 ID/版本/图号，source_label/source_url/page 完整。不要伪造 time；需要导航时用 related_time。
 - 重要图表可以复用已核对版本的原图，或从原页提取完整教学区域；保留坐标、图例、表头、单位、样本量和关键脚注，并写图的解读及实验边界，不只插图不解释。裁切不能改变含义，原页另保留供回查；已有课堂图与同版原文一致时可复用，不必重复塞图。
 

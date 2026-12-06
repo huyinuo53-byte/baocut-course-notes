@@ -104,13 +104,23 @@ def validate(note, layout, note_bytes):
             'boundary': 'Structural coverage and version binding only; requires semantic and browser review.'}
 
 
-def emphasize(text, terms):
+def emphasize(text, terms, max_spans=None):
+    """Wrap matched key terms or key clauses in <strong> without altering plain text.
+
+    Short sentences (<100 chars) cap at 2 spans so they stay scannable; longer paragraphs and
+    external reading summaries scale up to 3–5 non-overlapping spans proportional to length.
+    Longer phrases in `terms` are matched before shorter substrings so full key clauses win.
+    """
+    if not terms:
+        return esc(text)
+    limit = max_spans if max_spans is not None else min(5, max(2, 1 + len(text) // 40))
+    ordered = [t for _, t in sorted(enumerate(dict.fromkeys(terms)), key=lambda it: (-len(it[1]), it[0]))]
     spans = []
-    for term in terms:
+    for term in ordered:
         start = text.find(term)
         if start >= 0 and not any(start < end and start + len(term) > begin for begin, end in spans):
             spans.append((start, start + len(term)))
-        if len(spans) == 2:
+        if len(spans) >= limit:
             break
     parts, cursor = [], 0
     for start, end in sorted(spans):

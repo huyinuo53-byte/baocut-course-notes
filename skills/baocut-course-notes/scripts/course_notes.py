@@ -323,6 +323,11 @@ def build(args, problems):
             problems.append(('--layout', ValueError('notes v3 carries its own layout; do not pass --layout')))
         import layered
         layered.validate(note, note_path.parent, problems)
+        emp = layered.emphasis_audit(note)
+        counts['emphasis'] = emp
+        if getattr(args, 'strict_emphasis', False):
+            for w in emp['warnings']:
+                problems.append(('emphasis', ValueError(w)))
         if problems:
             return None, counts
         page, report = layered.render(note, note_path.parent)
@@ -392,7 +397,7 @@ def main():
     sub = p.add_subparsers(dest='command', required=True)
     c = sub.add_parser('chunks'); c.add_argument('--input', required=True); c.add_argument('--out', required=True); c.set_defaults(fn=chunks)
     r = sub.add_parser('render'); r.add_argument('--notes', required=True); r.add_argument('--index', required=True); r.add_argument('--out', help='default: <notes dir>/<short_title>.html'); r.add_argument('--layout'); r.add_argument('--require-layout', action='store_true'); r.set_defaults(fn=render)
-    v = sub.add_parser('validate', help='report every notes problem at once'); v.add_argument('--notes', required=True); v.add_argument('--index', required=True); v.add_argument('--layout'); v.set_defaults(fn=validate)
+    v = sub.add_parser('validate', help='report every notes problem at once'); v.add_argument('--notes', required=True); v.add_argument('--index', required=True); v.add_argument('--layout'); v.add_argument('--strict-emphasis', action='store_true', help='fail when long prose or supplements lack bold emphasis terms'); v.set_defaults(fn=validate)
     s = sub.add_parser('scaffold', help='v3 skeleton from chunks/index.json'); s.add_argument('--index', required=True); s.add_argument('--out', required=True); s.add_argument('--title'); s.add_argument('--source-url'); s.set_defaults(fn=scaffold)
     args = p.parse_args()
     try:

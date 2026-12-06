@@ -115,6 +115,32 @@ def validate(note, run_dir, problems=None):
     missing = {k for k in expected if k not in seen}
     if missing:
         problems.append(('sections[].flow', ValueError('Layered page omits content: ' + str(sorted(missing)))))
+    summary_terms = note.get('summary_terms', [])
+    if not isinstance(summary_terms, list) or any(not isinstance(t, str) or not t.strip() for t in summary_terms):
+        problems.append(('summary_terms', ValueError('Summary emphasis terms must be nonempty plain strings')))
+    elif summary_terms:
+        summary_texts = [text_of(p) for p in note.get('summary', []) if isinstance(p, (str, dict))]
+        missing_sum = [t for t in summary_terms if not any(t in txt for txt in summary_texts)]
+        if missing_sum:
+            problems.append(('summary_terms', ValueError(f'Summary emphasis terms not found in summary: {missing_sum}')))
+    for j, x in enumerate(supp):
+        x_terms = x.get('terms', [])
+        if not isinstance(x_terms, list) or any(not isinstance(t, str) or not t.strip() for t in x_terms):
+            problems.append((f'supplements[{j}].terms', ValueError('Supplement emphasis terms must be nonempty plain strings')))
+        elif x_terms:
+            x_txt = x.get('text', '') if isinstance(x.get('text'), str) else ''
+            missing_x = [t for t in x_terms if t not in x_txt]
+            if missing_x:
+                problems.append((f'supplements[{j}].terms', ValueError(f'Supplement {j} emphasis terms not found in its text: {missing_x}')))
+    for j, q in enumerate(note.get('self_test', [])):
+        q_terms = q.get('terms', [])
+        if not isinstance(q_terms, list) or any(not isinstance(t, str) or not t.strip() for t in q_terms):
+            problems.append((f'self_test[{j}].terms', ValueError('Self-test emphasis terms must be nonempty plain strings')))
+        elif q_terms:
+            ans_txt = q.get('answer', '') if isinstance(q.get('answer'), str) else ''
+            missing_q = [t for t in q_terms if t not in ans_txt]
+            if missing_q:
+                problems.append((f'self_test[{j}].terms', ValueError(f'Self-test {j+1} emphasis terms not found in its answer: {missing_q}')))
     if note.get('map') is not None:
         before = len(problems)
         problems.attempt('map', svg_uri, note['map'], run_dir, 'Course map')
@@ -144,7 +170,61 @@ def caveat_html(item):
     return ''
 
 
+def supplement_terms(item, section_terms=()):
+    own = item.get('terms') or []
+    return list(dict.fromkeys([*own, *(section_terms or [])]))
+
+
+def emphasis_audit(note):
+    """Measure bold coverage across long prose blocks (>=120 chars) and external supplements (>=80 chars)."""
+    sections, supp = note.get('sections') or [], supplements(note)
+    placed_owner = {}
+    for i, s in enumerate(sections):
+        flow = s.get('flow')
+        toks = flow.split() if isinstance(flow, str) else [f'{k}{j}' for k, field in FIELDS.items() for j in range(len(s.get(field, [])))]
+        for tok in toks:
+            try:
+                kind, _, idx = resolve(tok, i)
+                if kind == 'x':
+                    placed_owner[idx] = i
+            except ValueError:
+                pass
+    long_prose, bold_prose, unbolded_prose = 0, 0, []
+    for i, s in enumerate(sections):
+        terms = s.get('terms') or []
+        for kind, field in FIELDS.items():
+            if kind == 'f':
+                continue
+            for j, raw in enumerate(s.get(field, [])):
+                txt = text_of(raw) if isinstance(raw, (str, dict)) else ''
+                if len(txt) >= 120:
+                    long_prose += 1
+                    if '<strong>' in emphasize(txt, terms):
+                        bold_prose += 1
+                    else:
+                        unbolded_prose.append(f'sections[{i}].{field}[{j}]')
+    long_supp, bold_supp, unbolded_supp = 0, 0, []
+    for j, x in enumerate(supp):
+        txt = x.get('text', '') if isinstance(x.get('text'), str) else ''
+        if len(txt) >= 80:
+            long_supp += 1
+            sec_terms = sections[placed_owner[j]].get('terms', []) if j in placed_owner else []
+            if '<strong>' in emphasize(txt, supplement_terms(x, sec_terms)):
+                bold_supp += 1
+            else:
+                unbolded_supp.append(f'supplements[{j}]')
+    warnings = []
+    if long_prose and bold_prose / long_prose < 0.7:
+        warnings.append(f'Low bold coverage in long paragraphs ({bold_prose}/{long_prose} >=120-char blocks have bold terms; missing e.g. {unbolded_prose[:5]})')
+    if unbolded_supp:
+        warnings.append(f'Supplements without bold emphasis ({bold_supp}/{long_supp} >=80-char supplements bolded; add terms to {unbolded_supp})')
+    return {'long_prose_total': long_prose, 'long_prose_bolded': bold_prose,
+            'long_supplements_total': long_supp, 'long_supplements_bolded': bold_supp,
+            'warnings': warnings}
+
+
 def supplement_html(item, index, terms, bridge=None):
+    merged_terms = supplement_terms(item, terms)
     origin = []
     if item.get('pages'):
         origin.append('PDF物理页 ' + '、'.join(str(p) for p in item['pages']))
@@ -153,7 +233,7 @@ def supplement_html(item, index, terms, bridge=None):
     return (f'<div class="inline-reading" id="supplement-{index}"><span class="chip chip-external">外部资料</span>'
             f'<div class="source-tag">{esc(item.get("source_label", "官方讲义"))}</div><h3>{esc(item["title"])}</h3>'
             + (f'<p class="bridge">整理者衔接：{esc(bridge)}</p>' if bridge else '') +
-            f'<p data-content="x{index}">{emphasize(item["text"], terms)}</p><p class="source-tag">{" · ".join(origin)}</p>')
+            f'<p data-content="x{index}">{emphasize(item["text"], merged_terms)}</p><p class="source-tag">{" · ".join(origin)}</p>')
 
 
 def render(note, run_dir):
@@ -225,10 +305,13 @@ def render(note, run_dir):
     if tests:
         body += '<section id="self-test"><h2>自测：先回答，再核对</h2><p class="quiz-intro">先用自己的话回答，再展开参考答案；答不清楚时，回到对应知识点。</p>'
         for n, item in enumerate(tests, 1):
-            link = f'<a href="#s{item["section"]}">回查第 {item["section"]} 节 →</a>' if item.get('section') else ''
+            sec_idx = item.get('section')
+            sec_terms = sections[sec_idx - 1].get('terms', []) if isinstance(sec_idx, int) and 1 <= sec_idx <= len(sections) else []
+            ans_terms = list(dict.fromkeys([*(item.get('terms') or []), *sec_terms]))
+            link = f'<a href="#s{sec_idx}">回查第 {sec_idx} 节 →</a>' if sec_idx else ''
             body += (f'<article class="quiz-card"><div class="quiz-question"><div class="quiz-kicker">问题 {n:02d}</div><h3 id="q{n}">{esc(item["question"])}</h3></div>'
                      f'<details class="quiz-answer"><summary aria-describedby="q{n}"><span class="answer-action-open">查看参考答案</span><span class="answer-action-close">收起参考答案</span></summary>'
-                     f'<div class="answer-body"><div class="answer-label">参考答案 · 核对思路</div><p>{esc(item["answer"])}</p>{link}</div></details></article>')
+                     f'<div class="answer-body"><div class="answer-label">参考答案 · 核对思路</div><p>{emphasize(item["answer"], ans_terms)}</p>{link}</div></details></article>')
         body += '</section>'
     toc = f'<details class="course-toc" open><summary>阅读目录 · {len(sections)} 节</summary><nav aria-label="课程目录"><a href="#map">一张图看懂本课</a>'
     groups = {g['start']: g['label'] for g in note.get('groups', [])}

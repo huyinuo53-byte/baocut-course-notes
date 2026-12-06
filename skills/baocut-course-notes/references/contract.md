@@ -37,8 +37,8 @@
     ]
   }],
   "bridges": {"x0": "说明这份补充怎样回答本节的问题（整理者衔接）"},
-  "supplements": [{"title": "外部补充", "text": "补充正文", "source_label": "TradingView官方帮助；编者补充", "source_url": "https://example.org", "pages": [3]}],
-  "self_test": [{"question": "复习问题", "answer": "有证据支持的答案", "section": 1}]
+  "supplements": [{"title": "外部补充", "text": "补充正文，包含核心指标与适用边界。", "terms": ["核心指标", "适用边界"], "source_label": "TradingView官方帮助；编者补充", "source_url": "https://example.org", "pages": [3]}],
+  "self_test": [{"question": "复习问题", "answer": "有证据支持的答案", "terms": ["有证据支持"], "section": 1}]
 }
 ```
 
@@ -60,7 +60,7 @@
 - `source_ids` 来自 `chunks/index.json`，每句恰好归属一节或进入 `omitted`（附理由）。重复、遗漏、同时引用和省略都报错。`read_chunks` 只能在真读完后填写。
 - 时间单位为秒，节区间包含它引用的原句和视频帧。
 - `flow` 决定完整笔记里的展示顺序，token 为 `pN`/`eN`/`nN`/`fN`（本节，零基）、`fS:N`（第 S 节的讲义图，一基节号）、`xN`（全局 supplements）。省略 `flow` 时按 p→e→n→f 顺序。每个单位在全文恰好出现一次；没有放进任何节的 supplement 会出现在文末“延伸资料”，不会丢失。视频帧不能跨节。
-- `terms` 必须在本节完整笔记的文字中精确出现；每个文本块最多强调两个。
+- `terms` 必须在本节完整笔记的文字中精确出现；长句与长段落按长度自适应加粗 2–5 个不重叠的关键词或关键结论分句（较长分句优先匹配），确保每条长段落（≥120 字）都有清晰扫读锚点。`supplements[j].terms` 用于加粗外部参考材料总结中的核心结论、机制名与实验指标（≥80 字的补充材料必须提供 2–4 条精确匹配的 `terms`，无论内嵌 `xN` 还是文末“延伸资料”均生效）；`summary_terms` 与可选的 `self_test[k].terms` 同理。校验时可用 `--strict-emphasis` 强制拦截漏标长段与漏标参考材料。
 - `bridges` 的键只能是已有的 `xN`，渲染为“整理者衔接”，只连接已有论证，不加新事实。
 - `visual.refs` 必须是本节 `flow` 里的 token，渲染为“依据完整笔记第 N 条”的链接。
 

@@ -130,6 +130,41 @@ class LayeredTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'caveat'):
             self.render(notes)
 
+    def test_supplement_and_long_paragraph_emphasis(self):
+        import layered
+        notes = copy.deepcopy(self.notes)
+        long_p = ('在复杂智能体训练中，轨迹数据飞轮比单轮静态指令微调更能暴露环境长尾故障，'
+                  '当每一步工具返回都被完整记录后，离线筛选器就能按执行通过率剔除噪声轨迹，'
+                  '并把失败边界反哺给下一轮评测基准与策略更新闭环。')
+        notes['sections'][0]['paragraphs'][0] = long_p
+        notes['sections'][0]['terms'] = ['轨迹数据飞轮', '离线筛选器就能按执行通过率剔除噪声轨迹', '策略更新闭环']
+        notes['supplements'][0]['text'] = ('推荐论文实验表明：在相同 5,000 条训练预算下，执行验证过滤可将 SWE-bench 解决率从 31.2% 提升至 42.8%，'
+                                           '但若缺少环境多样性约束，模型容易在单一仓库测试集上过拟合。')
+        notes['supplements'][0]['terms'] = ['执行验证过滤可将 SWE-bench 解决率从 31.2% 提升至 42.8%', '缺少环境多样性约束']
+        notes['supplements'][1]['text'] = ('延伸阅读指出：人工标注偏好在跨文件重构任务上一致率仅 64%，必须结合可执行单测门禁做双重核验。')
+        notes['supplements'][1]['terms'] = ['一致率仅 64%', '可执行单测门禁']
+        page = self.render(notes)
+        self.assertIn('<strong>轨迹数据飞轮</strong>', page)
+        self.assertIn('<strong>离线筛选器就能按执行通过率剔除噪声轨迹</strong>', page)
+        self.assertIn('<strong>策略更新闭环</strong>', page)
+        self.assertIn('<strong>执行验证过滤可将 SWE-bench 解决率从 31.2% 提升至 42.8%</strong>', page)
+        self.assertIn('<strong>可执行单测门禁</strong>', page)  # unplaced supplement also bolded!
+        audit = layered.emphasis_audit(notes)
+        self.assertEqual(audit['warnings'], [])
+        # Missing supplement term is caught by validation
+        bad = copy.deepcopy(notes)
+        bad['supplements'][0]['terms'] = ['原文不存在的短语']
+        with self.assertRaisesRegex(ValueError, 'Supplement 0 emphasis terms not found'):
+            self.render(bad)
+        # Strict emphasis catches unbolded supplement
+        unbolded = copy.deepcopy(notes)
+        unbolded['supplements'][0]['terms'] = []
+        c.write(self.root / 'notes.json', json.dumps(unbolded, ensure_ascii=False))
+        with contextlib.redirect_stdout(io.StringIO()):
+            res = c.validate(Args(notes=self.root / 'notes.json', index=self.root / 'chunks/index.json', layout=None, strict_emphasis=True))
+        self.assertEqual(res['status'], 'failed')
+        self.assertTrue(any('Supplements without bold emphasis' in p['error'] for p in res['problems']))
+
 
 if __name__ == '__main__':
     unittest.main()

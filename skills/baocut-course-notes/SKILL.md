@@ -28,11 +28,12 @@ description: 把课程视频或已有转写整理成给人阅读学习的高保�
 4. **取画面**。
    `python3 <skill>/scripts/frames.py scan --video <video> --out <run>/frames`（换页检测 + 定时兜底 + 联系表，约 30 秒/小时）
    先看 `sheet-*.jpg` 联系表，只打开可能选用的候选；定稿用 `frames.py grab --time <秒>` 截原分辨率帧。有官方讲义时，静态页面优先用讲义原页（`pdf_page`），视频帧只补讲义里没有的动画、批注和演示。细则见 [视频画面](references/visual-coverage.md)。**画面里的数字、代码、指标要转写进正文或图注**——评测的画面题考的是文字，不是“附了图”。
-5. **写完整笔记**。按 [数据合同 v3](references/contract.md) 填 `notes.json`：讲师观点、讲义内容、整理者说明、外部资料分字段；数字、条件、反例和讲师的不确定语气照原样保留。按节写入，读取用 `jq`/脚本取片段，不要反复整份打印 notes.json 或转写。
-6. **做图解层**。按 [分层阅读与图解](references/layered-reading.md)：每节一句 `takeaway`，为值得画的知识点做一张图解并在 `refs` 列出依据条目，再做课程地图。两种做法：
-   - 手绘信息图（推荐，需生图工具）：先写 `visual.labels`（图上全部文字，取自完整笔记），`illustrate.py prompt --ref s3` 生成提示词，用生图工具出图，`illustrate.py fit` 压缩。
-   - 代码图解（没有生图工具或生图额度用完时）：同样先写 `visual.labels`，按 code-visuals skill 写 `visuals/draw-s03.infographic`（AntV 模板，首选）或 `visuals/draw-s03.html`（rough.js 手绘页），`illustrate.py draw --src … --out visuals/raw-s03.png` 渲染并自动核对文字，再 `illustrate.py fit`。不占生图额度，字不会写错。
-   - SVG 卡片：只在前两种都做不了时用。`svgcard.py build --spec card.json --out visuals/s03.svg`；手写 SVG 用 `svgcard.py lint` 检查。
+5. **写完整笔记**。按 [数据合同 v3](references/contract.md) 填 `notes.json`：讲师观点、讲义内容、整理者说明、外部资料分字段；数字、条件、反例和讲师的不确定语气照原样保留。**为长句子与长段落配置充足的重点加粗**：每节 `terms` 覆盖各长段落（`paragraphs`/`examples`/`editor_notes` ≥120 字）的核心概念与关键结论短句（每节建议 4–8 条），且**每条外部参考材料总结 `supplements[j]` 都必须单独填写 `terms`（2–4 条关键结论/指标短语）**，使课堂长段与参考材料总结均有清晰粗体高亮。按节写入，读取用 `jq`/脚本取片段，不要反复整份打印 notes.json 或转写。
+6. **做图解层**。按 [分层阅读与图解](references/layered-reading.md)：每节一句 `takeaway`，为值得画的知识点做一张图解并在 `refs` 列出依据条目，再做课程地图。按运行环境与内容形态选最优做法：
+   - **Colab 开源自适应信息图（Colab 环境首选，见 `open-infographics` skill）**：先按内容与数据结构路由为 6 类标准范式（`dual-loop-arch` 双闭环架构、`infra-schematic` 系统调度剖面、`bento-dashboard` 多维数据看板、`quant-small-multiples` 量化趋势曲线、`math-intuition-grid` 数理直觉图谱、`editorial-story` 心法叙事），调用 Colab 开源生图旗舰 `Qwen/Qwen-Image-2.1` 执行结构化分区直出或“RGBA 透明插画 + 精确坐标图表 `@2x` 合成”（`infographic_studio.py colab-batch` / `illustrate.py studio`），再 `illustrate.py fit` 压缩。精美且数据 100% 精准，可直接供学习卡片复用。
+   - 手绘信息图（本地商业生图工具可用时）：先写 `visual.labels`（图上全部文字，取自完整笔记），`illustrate.py prompt --ref s3` 生成提示词，用生图工具出图，`illustrate.py fit` 压缩。
+   - 代码图解（没有生图工具或生图额度用完时）：同样先写 `visual.labels`，按 code-visuals skill 写 `visuals/draw-s03.infographic`（AntV 模板）或 `visuals/draw-s03.html`（rough.js 手绘页），`illustrate.py draw --src … --out visuals/raw-s03.png` 渲染并自动核对文字，再 `illustrate.py fit`。
+   - SVG 卡片：只在前三种都做不了时用。`svgcard.py build --spec card.json --out visuals/s03.svg`；手写 SVG 用 `svgcard.py lint` 检查。
 7. **校验并渲染**。
    `python3 <skill>/scripts/course_notes.py validate --notes <run>/notes.json --index <run>/chunks/index.json`
    一次列出全部问题和字段路径（覆盖、引用、占位符、图解、编码），改到 `passed` 再渲染：

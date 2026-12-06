@@ -33,7 +33,20 @@ eli5 的做法是：假设读者对主题一无所知，用大图、少字解释
 
 截图和讲义页是“证据图”，放在完整笔记里；图解是“解释图”，由你重新画。两者不互相替代。
 
-### 手绘信息图（推荐，需要生图工具）
+### Colab 开源自适应信息图（Colab 环境首选，open-infographics skill）
+
+在 Google Colab 上运行时，优先使用仓库自带的 `skills/open-infographics/` 技能与开源生图模型（`Qwen/Qwen-Image-2.1` / `Qwen-Image-2.1-Turbo`），按内容与数据结构路由为 6 大出版级范式，而不是所有小节千篇一律画同一种方框：
+
+1. **按数据结构选范式**：
+   - 在线/离线双闭环、数据飞轮、训练与验证管线 → `dual-loop-arch`（论文/Keynote 冰蓝双泳道架构 + 底部核心指标条）
+   - 沙箱边界、容器/ACI 底座、集群与缓存路由、攻防拦截 → `infra-schematic`（白底翠绿编号系统剖面 + 块序列/利用率条 + 时延对比）
+   - 基准排行榜、多模型/多方案指标对照、数据集构成 → `bento-dashboard`（顶部大数字 KPI + 双栏编号 Bento 条形图/占比条/排名表）
+   - 规模缩放曲线、`pass@k` vs `pass^k`、消融折线与柱图 → `quant-small-multiples`（海军蓝/暗金/绯红多面板精确坐标图 + 线尾直接标注）
+   - 多概念家族、分布/指标分类直觉 + 关系演化 → `math-intuition-grid`（Tufte 白底黑线 + 绯红直觉高亮 + 右下角连接关系图）
+   - 定性工程心法、人机协作原则、课程全景地图 → `editorial-story`（`Qwen-Image-2.1` 结构化分区设计简报直出插画信息图）
+2. 写好 `visual.refs`、`visual.labels` 与对应范式的 `visuals/spec-s03.json`，单次批量调用 `infographic_studio.py colab-batch`（开源模型生成完整信息图或 4 通道 RGBA 透明主题插画 + 精确坐标 `@2x` 合成）或离线 `illustrate.py studio`，再用 `illustrate.py fit --max 1600` 压缩。横版 `16:9` / `4:3` 成品还可直接复用到 `book-mechanism-cards` 学习卡片中。
+
+### 手绘信息图（本地生图工具可用时）
 
 读者反馈手绘风格的教学信息图明显比文字框 SVG 好读：米白底、彩色马克笔线条、圆角分区卡片、简洁人物与图标、粗箭头和底部一句话横幅。做法：
 

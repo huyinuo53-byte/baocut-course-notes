@@ -62,6 +62,34 @@ def prompt(args):
 
 
 CODE_VISUALS = [Path(__file__).resolve().parents[2] / 'code-visuals', Path.home() / '.claude/skills/code-visuals']
+OPEN_INFOGRAPHICS = [Path(__file__).resolve().parents[2] / 'open-infographics', Path.home() / '.gemini/config/skills/open-infographics', Path.home() / '.claude/skills/open-infographics']
+
+
+def studio(args):
+    """Content- & data-adaptive infographic via open-infographics skill (Colab Qwen-Image-2.1 or @2x spec render)."""
+    note = read_json(args.notes)
+    _, visual, _, _ = section_context(note, args.ref)
+    labels = visual.get('labels')
+    if not labels:
+        raise ValueError(f'Write {args.ref} visual.labels first: the exact short phrases the picture may show, taken from the full notes')
+    skill = next((d for d in OPEN_INFOGRAPHICS if (d / 'scripts' / 'infographic_studio.py').exists()), None)
+    if not skill:
+        raise ValueError('open-infographics skill not found; install it next to this skill')
+    spec = read_json(args.spec)
+    spec['labels'] = labels
+    spec['strict_labels'] = True
+    with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8') as f:
+        json.dump(spec, f, ensure_ascii=False)
+    try:
+        cmd = [sys.executable, str(skill / 'scripts' / 'infographic_studio.py'), 'render', '--spec', f.name, '--out', str(safe_path(args.out))]
+        if args.rgba:
+            cmd += ['--rgba', str(safe_path(args.rgba))]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    finally:
+        os.unlink(f.name)
+    print(res.stdout.strip())
+    if res.returncode:
+        raise ValueError(res.stderr.strip() or res.stdout.strip() or 'studio render failed')
 
 
 def draw(args):
@@ -111,11 +139,13 @@ def main():
     pr.add_argument('--plain', action='store_true', help='print only the prompt text')
     dr = sub.add_parser('draw'); dr.add_argument('--notes', required=True); dr.add_argument('--ref', required=True)
     dr.add_argument('--src', required=True, help='.infographic (AntV syntax) or .html (freeform page)'); dr.add_argument('--out', required=True)
+    st = sub.add_parser('studio', help='render data/architecture adaptive infographic via open-infographics'); st.add_argument('--notes', required=True); st.add_argument('--ref', required=True)
+    st.add_argument('--spec', required=True, help='visual-spec.json matching one of the 6 archetypes'); st.add_argument('--out', required=True); st.add_argument('--rgba', help='optional Colab Qwen-Image-2.1 RGBA emblem PNG')
     ft = sub.add_parser('fit'); ft.add_argument('--in', dest='input', required=True); ft.add_argument('--out', required=True)
-    ft.add_argument('--max', type=int, default=1280, help='longest side in px')
+    ft.add_argument('--max', type=int, default=1600, help='longest side in px')
     args = p.parse_args()
     try:
-        {'prompt': prompt, 'draw': draw, 'fit': fit}[args.command](args)
+        {'prompt': prompt, 'draw': draw, 'studio': studio, 'fit': fit}[args.command](args)
     except (ValueError, KeyError, IndexError, OSError, subprocess.TimeoutExpired) as exc:
         p.exit(1, 'Error: ' + str(exc) + '\n')
 
