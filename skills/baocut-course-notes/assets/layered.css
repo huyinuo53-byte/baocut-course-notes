@@ -60,3 +60,12 @@ figure.explainer-ab:not([data-ab-view="split"]) .ab-grid{grid-template-columns:m
 .ab-export-btn{background:#f6e8e1;border-color:#d8b8a8;color:#974c35;padding:7px 12px}
 .ab-export-btn:hover{background:#974c35;color:#fff}
 @media(max-width:760px){.ab-grid{grid-template-columns:minmax(0,1fr)}figure.explainer.explainer-ab{padding:10px 10px}.ab-status{margin-left:0}.ab-pref-bar{margin-left:0;width:100%}}
+
+/* vNext plain-first structure: bold signposts, compact lists, case triple */
+.deep-body .para{margin:0 0 14px}
+.deep-body strong.lead{background:none;color:#1b4331;font-weight:800;margin-right:2px}
+.deep-body ul.points{margin:6px 0 4px;padding-left:1.25em}
+.deep-body ul.points li{margin:3px 0;line-height:1.7}
+.deep-body .case{display:block;margin-top:6px}
+.deep-body .case-row{display:block;margin:3px 0;line-height:1.7}
+.deep-body .case-row b{display:inline-block;min-width:2.6em;margin-right:6px;font-weight:700;color:#7a4b12}

@@ -194,6 +194,24 @@ def validate(note, run_dir, problems=None):
     return flows, unplaced, visuals
 
 
+CASE_LABELS = (('setup', '起因'), ('scene', '现场'), ('lesson', '启示'))
+
+
+def content_html(item, terms):
+    """Render a content item: plain text, or vNext lead signpost + text + <ul> items / case triple."""
+    if not isinstance(item, dict) or not ({'lead', 'items'} | set(dict(CASE_LABELS))) & set(item):
+        return emphasize(text_of(item), terms)
+    text_of(item)  # validates shape
+    html = f'<strong class="lead">{esc(item["lead"])}：</strong>' if item.get('lead') else ''
+    if item.get('setup'):
+        html += '<span class="case">' + ''.join(f'<span class="case-row"><b>{label}</b>{emphasize(item[k], terms)}</span>' for k, label in CASE_LABELS) + '</span>'
+    elif item.get('text'):
+        html += emphasize(item['text'], terms)
+    if item.get('items'):
+        html += '<ul class="points">' + ''.join('<li>' + emphasize(x, terms) + '</li>' for x in item['items']) + '</ul>'
+    return html
+
+
 def caveat_html(item):
     if isinstance(item, dict) and item.get('caveat'):
         return '<span class="caveat"><b>核对与边界</b>' + esc(item['caveat']) + '</span>'
@@ -377,13 +395,14 @@ def render(note, run_dir):
                 extension_open = True
             else:
                 item = s[FIELDS[kind]][index]
-                text = emphasize(text_of(item), terms)
+                text = content_html(item, terms)
                 if kind == 'n':
                     body += f'<p class="inline-note" data-content="s{i+1}:n{index}">{anchor}<span class="chip chip-editor">整理者说明</span><br>{text}{caveat_html(item)}</p>'
                 elif kind == 'e':
-                    body += f'<p class="example" data-content="s{i+1}:e{index}">{anchor}<span class="chip chip-lecture">课堂案例</span>{text}{caveat_html(item)}</p>'
+                    tag = 'div' if '<ul' in text or 'class="case"' in text else 'p'
+                    body += f'<{tag} class="example" data-content="s{i+1}:e{index}">{anchor}<span class="chip chip-lecture">课堂案例</span>{text}{caveat_html(item)}</{tag}>'
                 else:
-                    body += f'<p data-content="s{i+1}:p{index}">{anchor}{text}{caveat_html(item)}</p>'
+                    body += f'<div class="para" data-content="s{i+1}:p{index}">{anchor}{text}{caveat_html(item)}</div>' if '<ul' in text or 'class="case"' in text else f'<p data-content="s{i+1}:p{index}">{anchor}{text}{caveat_html(item)}</p>'
         if extension_open:
             body += '</div>'
         body += '</div></details></section>'

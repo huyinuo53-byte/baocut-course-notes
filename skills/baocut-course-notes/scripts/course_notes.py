@@ -180,12 +180,33 @@ def figure_source(frame, run_dir, start, end):
     return origin, 'data:' + mime + ';base64,' + base64.b64encode(data).decode('ascii')
 
 
+STRUCT_KEYS = {'text', 'caveat', 'lead', 'items', 'setup', 'scene', 'lesson'}
+CASE_KEYS = ('setup', 'scene', 'lesson')
+
+
 def text_of(item):
-    """Content items are plain strings, or {"text", "caveat"} in notes v3."""
+    """Content items are plain strings, or objects in notes v3 / vNext.
+
+    v3: {"text", "caveat"}. vNext adds an optional bold signpost `lead`, an `items` list rendered
+    as <ul>, and the case triple `setup` -> `scene` -> `lesson` for examples. The flattened text
+    returned here is what validators, illustrate.py and fidelity_eval.py see.
+    """
     if isinstance(item, dict):
-        if set(item) - {'text', 'caveat'} or not isinstance(item.get('text'), str) or not isinstance(item.get('caveat', ''), str):
-            raise ValueError('Content item object allows only text and caveat strings')
-        return item['text']
+        extra = set(item) - STRUCT_KEYS
+        strings = [k for k in STRUCT_KEYS - {'items'} if k in item]
+        if extra or any(not isinstance(item[k], str) for k in strings):
+            raise ValueError('Content item object allows only text/caveat/lead/setup/scene/lesson strings and an items list')
+        items = item.get('items', [])
+        if not isinstance(items, list) or any(not isinstance(x, str) or not x.strip() for x in items):
+            raise ValueError('Content item items must be a list of non-empty strings')
+        case = [item[k] for k in CASE_KEYS if item.get(k)]
+        if case and len(case) != 3:
+            raise ValueError('Example case needs all of setup, scene and lesson')
+        parts = case or ([item['text']] if item.get('text') else [])
+        if not parts and not items:
+            raise ValueError('Content item object needs text, items or the setup/scene/lesson triple')
+        body = ' '.join(parts + items)
+        return (item['lead'] + '：' + body) if item.get('lead') else body
     if not isinstance(item, str):
         raise ValueError('Expected plain text string')
     return item

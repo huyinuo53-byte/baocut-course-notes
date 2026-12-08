@@ -57,6 +57,23 @@ class LayeredTest(unittest.TestCase):
             c.render(Args(notes=self.root / 'notes.json', index=self.root / 'chunks/index.json', out=self.root / 'out.html', **extra))
         return (self.root / 'out.html').read_text(encoding='utf-8')
 
+    def test_vnext_structured_items_render_lead_list_and_case(self):
+        notes = copy.deepcopy(self.notes)
+        s = notes['sections'][1]
+        s['paragraphs'] = [{'lead': '核心痛点', 'text': '比较前核对单位：', 'items': ['先看样本数', '再看总量']}]
+        s['examples'] = [{'setup': '学生拿到两组数。', 'scene': '直接相加，单位不同。', 'lesson': '先统一单位。'}]
+        s['flow'] = 'p0 e0'
+        html = self.render(notes)
+        self.assertIn('<strong class="lead">核心痛点：</strong>', html)
+        self.assertIn('<ul class="points"><li>先看样本数</li><li>再看总量</li></ul>', html)
+        self.assertIn('<b>起因</b>学生拿到两组数。', html)
+        self.assertIn('<b>启示</b>先统一单位。', html)
+        self.assertEqual(c.text_of(s['paragraphs'][0]), '核心痛点：比较前核对单位： 先看样本数 再看总量')
+        with self.assertRaises(ValueError):
+            c.text_of({'setup': '只有起因'})
+        with self.assertRaises(ValueError):
+            c.text_of({'lead': '空', 'items': ['']})
+
     def test_layers_render_and_keep_every_unit(self):
         page = self.render()
         self.assertIn('class="mode-bar"', page)
