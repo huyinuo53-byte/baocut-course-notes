@@ -117,6 +117,15 @@ python3 -B -m unittest discover -s skills/baocut-course-notes/scripts -p 'test_*
 
 2026-10-27 精简流程版本的 83 项测试通过（无 ffmpeg 时跳过 1 项选帧测试）。检查的是结构、覆盖、版本链、评测计分和渲染行为，不能证明任意真实课程内容完整或准确；内容保真靠保真评测。
 
+## 版本记录
+
+**v3.1.0（vNext，2026-12-08）**：在 Stanford CS329Z 全部 19 讲上和已交付的 v3 笔记做了 A/B 对照后升级。
+
+- 正文：大白话写法（`references/plain-style.md`），条目支持 `lead` 小路标、`items` 列表、案例的起因→现场→启示三段；`plain_check.py` 核对改写后数字、条件和语气不丢。
+- 抽帧：`frames_settled.py` 取换页前的稳定帧，用指代词触发采样，1080p 原分辨率，3×2 联系表。
+- 图的位置：`figure_layout.py` 用讲义完整页代替重复的视频帧（如只展开一半的分步动画），并把图挪到它说明的正文旁边，图文混排。
+- 对照结果：19 讲改写中数字 100% 保留；同一页的帧有 39% 换成更完整的一张；在 Qwen4 盲审已完成的讲次里，精度与 v3 持平（±2 个百分点）。
+
 ## 版权与分享边界
 
 本仓库中由 zhao-d-r 原创并有权授权的代码、Skill 与配套文档采用 [MIT License](LICENSE)，版权声明为 `Copyright (c) 2026 zhao-d-r`。适用内容包括 `skills/baocut-course-notes/`、`tools/`、原创合成示例及相应原创说明；其中如有明确标注为第三方的内容，仍按其原有条款处理。

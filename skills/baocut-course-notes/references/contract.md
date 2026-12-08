@@ -28,8 +28,9 @@
     "terms": ["正文中的准确短语"],
     "flow": "p0 f0 p1 n0 x0",
     "visual": {"path": "visuals/s01.svg", "alt": "图解的文字描述", "refs": ["p0", "p1"]},
-    "paragraphs": ["讲师的论证、条件与边界。", {"text": "讲师的经验判断。", "caveat": "未给样本或失败率"}],
-    "examples": ["课堂案例、代码与演示细节。"],
+    "paragraphs": ["讲师的论证、条件与边界。", {"text": "讲师的经验判断。", "caveat": "未给样本或失败率"},
+                   {"lead": "三个组件", "text": "一句总起。", "items": ["第一点。", "第二点。"]}],
+    "examples": ["课堂案例、代码与演示细节。", {"lead": "胡椒瓶任务", "setup": "起因。", "scene": "现场发生了什么。", "lesson": "启示。"}],
     "editor_notes": ["整理者说明：口径差异、ASR 校正等。"],
     "frames": [
       {"source_type": "video_frame", "path": "frames/120.png", "time": 120, "caption": "视频此秒显示的内容"},
@@ -59,7 +60,7 @@
 
 - `source_ids` 来自 `chunks/index.json`，每句恰好归属一节或进入 `omitted`（附理由）。重复、遗漏、同时引用和省略都报错。`read_chunks` 只能在真读完后填写。
 - 时间单位为秒，节区间包含它引用的原句和视频帧。
-- `flow` 决定完整笔记里的展示顺序，token 为 `pN`/`eN`/`nN`/`fN`（本节，零基）、`fS:N`（第 S 节的讲义图，一基节号）、`xN`（全局 supplements）。省略 `flow` 时按 p→e→n→f 顺序。每个单位在全文恰好出现一次；没有放进任何节的 supplement 会出现在文末“延伸资料”，不会丢失。视频帧不能跨节。
+- `flow` 决定完整笔记里的展示顺序，token 为 `pN`/`eN`/`nN`/`fN`（本节，零基）、`fS:N`（第 S 节的讲义图，一基节号）、`xN`（全局 supplements）。省略 `flow` 时按 p→e→n→f 顺序。图要紧跟它说明的条目（`p0 f0 p1 f1 …`），不要把本节的图全部堆在文字后面；`figure_layout.py` 会按图注与文字的重合度兜底重排。每个单位在全文恰好出现一次；没有放进任何节的 supplement 会出现在文末“延伸资料”，不会丢失。视频帧不能跨节。
 - `terms` 必须在本节完整笔记的文字中精确出现；长句与长段落按长度自适应加粗 2–5 个不重叠的关键词或关键结论分句（较长分句优先匹配），确保每条长段落（≥120 字）都有清晰扫读锚点。`supplements[j].terms` 用于加粗外部参考材料总结中的核心结论、机制名与实验指标（≥80 字的补充材料必须提供 2–4 条精确匹配的 `terms`，无论内嵌 `xN` 还是文末“延伸资料”均生效）；`summary_terms` 与可选的 `self_test[k].terms` 同理。校验时可用 `--strict-emphasis` 强制拦截漏标长段与漏标参考材料。
 - `bridges` 的键只能是已有的 `xN`，渲染为“整理者衔接”，只连接已有论证，不加新事实。
 - `visual.refs` 必须是本节 `flow` 里的 token，渲染为“依据完整笔记第 N 条”的链接。

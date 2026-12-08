@@ -27,14 +27,17 @@ description: 把课程视频或已有转写整理成给人阅读学习的高保�
    骨架每块一节、带好时间与 `source_ids`，所有文字是 `TODO(scaffold)` 占位。逐块读完全部转写，按真实主题合并/拆分小节（`source_ids` 保持连续），读过的块写进 `read_chunks`。
 4. **取画面**。
    `python3 <skill>/scripts/frames.py scan --video <video> --out <run>/frames`（换页检测 + 定时兜底 + 联系表，约 30 秒/小时）
+   有 GPU 机器或 Colab 时优先用 vNext 抽帧 `frames_settled.py VIDEO --transcript <run>/transcript.json --out <run>/frames/settled`（需要 ffmpeg、numpy、opencv）：取每页换页前 0.8 秒的稳定帧（动画和批注都已出全）、按讲师"看这张表"一类指代词加采样、pHash 去重、1080p 原分辨率、3×2 联系表；CS329Z 19 讲对照里同一页的帧 39% 换成了更完整的一张。
    先看 `sheet-*.jpg` 联系表，只打开可能选用的候选；定稿用 `frames.py grab --time <秒>` 截原分辨率帧。有官方讲义时，静态页面优先用讲义原页（`pdf_page`），视频帧只补讲义里没有的动画、批注和演示。细则见 [视频画面](references/visual-coverage.md)。**画面里的数字、代码、指标要转写进正文或图注**——评测的画面题考的是文字，不是“附了图”。
-5. **写完整笔记**。按 [数据合同 v3](references/contract.md) 填 `notes.json`：讲师观点、讲义内容、整理者说明、外部资料分字段；数字、条件、反例和讲师的不确定语气照原样保留。**为长句子与长段落配置充足的重点加粗**：每节 `terms` 覆盖各长段落（`paragraphs`/`examples`/`editor_notes` ≥120 字）的核心概念与关键结论短句（每节建议 4–8 条），且**每条外部参考材料总结 `supplements[j]` 都必须单独填写 `terms`（2–4 条关键结论/指标短语）**，使课堂长段与参考材料总结均有清晰粗体高亮。按节写入，读取用 `jq`/脚本取片段，不要反复整份打印 notes.json 或转写。
+5. **写完整笔记**。按 [数据合同 v3](references/contract.md) 填 `notes.json`，正文按 [vNext 大白话写法](references/plain-style.md)：单句 ≤35 个阅读单位，新术语先说人话再括号给标准术语，条目可写成带 `lead`（加粗小路标）、`items`（列表）的对象，课堂案例写成 `setup`/`scene`/`lesson`（起因→现场→启示）；改写旧笔记时用 `plain_check.py 旧.json 新.json` 核对数字、条件和语气一个不少。讲师观点、讲义内容、整理者说明、外部资料分字段；数字、条件、反例和讲师的不确定语气照原样保留。**为长句子与长段落配置充足的重点加粗**：每节 `terms` 覆盖各长段落（`paragraphs`/`examples`/`editor_notes` ≥120 字）的核心概念与关键结论短句（每节建议 4–8 条），且**每条外部参考材料总结 `supplements[j]` 都必须单独填写 `terms`（2–4 条关键结论/指标短语）**，使课堂长段与参考材料总结均有清晰粗体高亮。按节写入，读取用 `jq`/脚本取片段，不要反复整份打印 notes.json 或转写。
 6. **做图解层**。按 [分层阅读与图解](references/layered-reading.md)：每节一句 `takeaway`，为值得画的知识点做一张图解并在 `refs` 列出依据条目，再做课程地图。按运行环境与内容形态选最优做法：
    - **Colab 双范式开源同题生图 + 阅读内嵌偏好飞轮（默认首选，跨 Antigravity / Claude Code / Codex / Cursor 通用，见全局 `open-infographics` skill）**：先按内容形态路由为 18 类科技与教育验证范式，将整课图解汇总为 `batch.json`，默认以 **`--mode dual-ab`（双范式并生）** 单次运行 `open-infographics colab-batch --manifest <run>/visuals/batch.json --out-dir <run>/visuals/raw --mode dual-ab`——在同一 Colab 会话中为每个图解同时生成 **`A · Open-Hybrid`（开源 RGBA 透明插画 + `@2x` 精确 SVG/DOM 排版）** 与 **`B · Open Bilingual DiT`（`Qwen/Qwen-Image-2.1` 端到端双语直出）** 两幅作品，再调用 `illustrate.py fit-ab --notes <run>/notes.json --raw-dir <run>/visuals/raw --out-dir <run>/visuals` 一键压缩并将两版同时写入 `visual.variants`。渲染后的笔记网页原生附带「并排对比 / 单看 A / 单看 B」切换器与「顺手选优 + 快捷理由标签 + 一句话建议」标注栏，随时可导出 `.jsonl` 供 `open-infographics prefs ingest` 沉淀为 Prompt 优化与 DPO 微调数据集。
    - 手绘信息图（本地商业生图工具可用时）：先写 `visual.labels`（图上全部文字，取自完整笔记），`illustrate.py prompt --ref s3` 生成提示词，用生图工具出图，`illustrate.py fit` 压缩。
    - 代码图解（没有生图工具或生图额度用完时）：同样先写 `visual.labels`，按 code-visuals skill 写 `visuals/draw-s03.infographic`（AntV 模板）或 `visuals/draw-s03.html`（rough.js 手绘页），`illustrate.py draw --src … --out visuals/raw-s03.png` 渲染并自动核对文字，再 `illustrate.py fit`。
    - SVG 卡片：只在前三种都做不了时用。`svgcard.py build --spec card.json --out visuals/s03.svg`；手写 SVG 用 `svgcard.py lint` 检查。
-7. **校验并渲染**。
+7. **校验并渲染**。先整理图的位置（vNext，2026-12-08 起默认）：
+   `uv run <skill>/scripts/figure_layout.py --notes <run>/notes.json --deck <讲义.pdf>`
+   它做两件事并把每个决定记进 `<run>/figure-layout.json`：一是视频帧和讲义页重复时（比如分步动画只展开了一半），换成讲义完整页——本节已有该页就删掉视频帧，没有就改成 `pdf_page` 并把截帧秒数记成 `related_time`；图注写着讲师在页上圈画、标注的视频帧保留。二是把每张图挪到它说明的那段正文、案例或整理者说明后面，图文混排，不再"文字全部结束才是图"；对不上任何文字的图留在原位。写 `flow` 时就应让图紧跟所说明的条目，这一步只兜底。
    `python3 <skill>/scripts/course_notes.py validate --notes <run>/notes.json --index <run>/chunks/index.json`
    一次列出全部问题和字段路径（覆盖、引用、占位符、图解、编码），改到 `passed` 再渲染：
    `python3 <skill>/scripts/course_notes.py render --notes <run>/notes.json --index <run>/chunks/index.json`
