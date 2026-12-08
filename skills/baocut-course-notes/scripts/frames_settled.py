@@ -191,7 +191,7 @@ def pick(video, transcript, out, old_times=(), keep_times=(), max_frames=50, pre
         cache[k] = best
         return best
 
-    forced = {seg_of(t) for t in keep_times} - {None}
+    forced = {seg_of(t + 0.6) for t in keep_times} - {None}  # a cited frame cut at a scene change shows the scene starting there
     for k in range(len(segments)):
         r = settle(k)
         if r:
@@ -237,11 +237,13 @@ def pick(video, transcript, out, old_times=(), keep_times=(), max_frames=50, pre
         sheet([(p['time'], p['img']) for p in kept[n:n + 6]], out / 'sheets' / f'sheet-{n // 6 + 1:02d}.jpg')
 
     pairs, saved = [], 0
-    pair_keep = {seg_of(t) for t in keep_times}
+    pair_keep = {seg_of(t + 0.6) for t in keep_times}
     unmatched = 0
     for t in old_times:
         # Only compare inside one slide segment: a time in a transition gap would be matched to a neighbouring shot.
-        k = next((k for k, (a, b) in enumerate(segments) if a - 0.3 <= t < b), None)
+        # A v3 frame at a scene change shows the scene that starts there: look 0.6 s ahead so a change time that falls
+        # just before a segment end (0.5 s sampling grid) is paired with the scene it actually shows.
+        k = next((k for k, (a, b) in enumerate(segments) if a - 0.3 <= t + 0.6 < b), None)
         if k is None or k not in settled or settled[k][2]['talking_head']:
             unmatched += 1
             continue
