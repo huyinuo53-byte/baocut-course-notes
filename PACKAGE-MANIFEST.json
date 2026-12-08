@@ -503,8 +503,8 @@
     },
     {
       "path": "skills/open-infographics/SKILL.md",
-      "bytes": 13514,
-      "sha256": "cce1181ae2abfa0a5a83716107d827b48316c81ca77f2c266f9522d221e38603"
+      "bytes": 14628,
+      "sha256": "a8b3a4b59a74a7e2dea32b47498716bb69b976444afc3f08d712708af2391e58"
     },
     {
       "path": "skills/open-infographics/references/taxonomy-and-prompts.md",
@@ -518,8 +518,8 @@
     },
     {
       "path": "skills/open-infographics/scripts/infographic_studio.py",
-      "bytes": 75157,
-      "sha256": "3cc6a5d0bbe71e2e36d7068c304b92b317031a7ddd7652c660e51246a5672043"
+      "bytes": 75401,
+      "sha256": "f4e975f607fa14e63c1dec8cceebc5f7274cb4f746b52c017ae85ceaeead7664"
     },
     {
       "path": "skills/open-infographics/scripts/test_infographic_studio.py",

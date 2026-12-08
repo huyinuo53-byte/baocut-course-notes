@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Content- & Data-Adaptive Open-Source Infographic Studio (`open-infographics`).
+"""Tech & Education Open-Source Infographic & Micro-Animation Studio (`open-infographics` v2).
 
-Routes lecture-note concepts, paper mechanisms, system architectures, and quantitative tables/series
-into 6 canonical visual archetypes, prioritizing open-source foundation image models (`Qwen/Qwen-Image-2.1`
-and `Qwen/Qwen-Image-2.1-Turbo`) on Google Colab (`qwen-direct` structured zone T2I + `qwen-hybrid`
-4-channel RGBA open-model illustrations composited with exact SVG/CSS coordinates at @2x Retina).
+Scoped strictly to Science/Technology (AI/CS papers, technical architectures, benchmark reports)
+and Education/Pedagogy (course notes, mechanism study cards, concept analogies, visual proofs,
+and 4-6s looping micro-animations). Routes content into 18 validated visual archetypes on Google Colab
+(`Qwen/Qwen-Image-2.1`, `Qwen-Image-2.1-Turbo`, and `Z-Image-Turbo` 4-channel RGBA + @2x SVG/DOM).
 
 Subcommands:
-  classify    --spec spec.json                       Recommend archetype + mode from content/data signals
+  classify    --spec spec.json                       Recommend archetype + mode from tech/edu content signals
   prompt      --spec spec.json [--plain]             Compile zero-hallucination Structured Zone Design Brief
   render      --spec spec.json --out out.png         Render @2x PNG (with optional RGBA open-model asset) + DOM QA
-  colab-batch --manifest batch.json --out-dir DIR    Batch-run Qwen-Image-2.1 on Colab GPU + composite hybrids
+  anim        --spec spec.json --out out.gif         Render 4-6s looping pedagogical GIF + 2x2 filmstrip
+  qa          --image out.png                        Run Tier-1 deterministic contrast, border & motion QA
+  colab-batch --manifest batch.json --out-dir DIR    Batch-run open image models on Colab GPU + composite hybrids
 """
 from __future__ import annotations
 
@@ -196,11 +198,11 @@ def compile_qwen_prompt(spec: dict[str, Any]) -> dict[str, Any]:
             "High-precision OSDI/SOSP systems keynote vector style."
         ),
         "bento-dashboard": (
-            "A 4:3 executive data dashboard poster (Financial Times / WSJ / Menlo report Bento grid style) on a light cool-gray background (#F4F5F7) with pure white rounded Bento cards, "
-            "bold editorial masthead at top, top row of KPI metric cards with large numbers, and 2-column numbered analytical cards featuring clean horizontal bar charts and structured comparison rows."
+            "A 4:3 technical benchmark & evaluation Bento grid poster (AI/systems technical report style) on a light cool-gray background (#F4F5F7) with pure white rounded Bento cards, "
+            "bold technical masthead at top, top row of benchmark KPI cards with large numbers, and 2-column numbered analytical cards featuring clean horizontal bar charts and ablation comparison rows."
         ),
         "quant-small-multiples": (
-            "A 16:10 institutional research multi-chart figure on pure white background (#FFFFFF), clean 2-column grid of aligned line and bar charts using muted navy (#16263B), "
+            "A 16:10 scientific & ML experiment multi-chart figure on pure white background (#FFFFFF), clean 2-column grid of aligned scaling-law and ablation line/bar charts using muted navy (#16263B), "
             "ochre gold (#B08D44), and crimson (#A63232), dashed horizontal baseline reference lines, and direct end-of-line numeric callouts."
         ),
         "math-intuition-grid": (

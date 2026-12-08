@@ -1,11 +1,26 @@
 ---
 name: open-infographics
-description: 跨 Coding Agent（Antigravity / Claude Code / Codex / Cursor）全局通用的开源教学与学术信息图/微动图生成技能。基于 SciEduVisBench-2026（32任务/112作品）实证结论，将课堂笔记、学术论文、硬核课程与学习卡片自动路由至 18 类验证视觉范式（含 Jay Alammar 张量流、3B1B 公式色彩绑定、DDIA 时序因果、Roofline 算力剖面、Pareto 前沿、Wizard Zines 四格漫画、Gentner 同构类比、无字几何证明、误区反驳卡及 4–6s 循环微动图），在 Google Colab 上按认知复杂度调度开源生图旗舰（Qwen-Image-2.1 / Qwen-Image-2.1-Turbo / Z-Image-Turbo RGBA + @2x 精确矢量合成），内置对比度、零裁切与运动帧确定性 QA。制作课堂笔记配图、论文架构图、教学类比图或微动图时务必触发。
+description: 【严格限定科技与教育教学场景】跨 Coding Agent（Antigravity / Claude Code / Codex / Cursor）通用的开源科技图解与教学信息图/微动图生成技能。仅在科技研发（AI/CS/系统工程学术论文、技术架构与技术报告、算法原理、技术评测 Benchmark 看板）与教育教学（课堂笔记配图、机制学习卡片、数理科学概念讲解、趣味结构类比、误区纠偏及 4–6s 教学循环微动图）场景触发，在 Google Colab 上按认知复杂度调度 Qwen-Image-2.1 / Z-Image-Turbo RGBA + @2x 精确矢量合成并执行像素质检。商业营销海报、写实摄影与艺术插画、产品 UI 界面设计稿、非科技类泛商业/金融财报场景一律不触发。
 ---
 
-# Open Infographics v2：全局跨 Agent 开源学术与教学视觉生成系统
+# Open Infographics v2：科技与教育专用全局开源视觉生成系统
 
-本技能让 **Antigravity、Claude Code、Codex、Cursor** 等所有本地 Coding Agent 共享同一套经过 **`SciEduVisBench-2026`（16 大类 × 32 题 = 112 件作品）** 实测验证的开源生图流水线。因为全部能力封装在全局 CLI **`open-infographics`**（位于 `~/.local/bin/open-infographics`，指向 `~/.agents/skills/open-infographics/scripts/infographic_studio.py`）中，不依赖任何特定 IDE 的内置生图私有接口，任何 Agent 在任意工作目录均可直接调用 Google Colab 云端 GPU 出图。
+本技能**专门服务于「科技研发」与「教育教学」两大场景**，让 **Antigravity、Claude Code、Codex、Cursor** 等所有本地 Coding Agent 共享同一套经过 **`SciEduVisBench-2026`（16 大类 × 32 题 = 112 件作品）** 实测验证的开源生图流水线。全部能力封装在全局 CLI **`open-infographics`**（位于 `~/.local/bin/open-infographics`）中，不依赖任何特定 IDE 的私有生图接口。
+
+---
+
+## 零、场景边界护栏（Scope Guardrail：仅限科技与教育）
+
+作为挂载在全部 Coding Agent 下的全局技能，调用前必须先核对场景边界，防止跨领域误触发：
+
+- **✅ 必须触发（科技 + 教育两大核心场景）**：
+  1. **科技与学术工程场景**：AI / 计算机 / 系统工程论文方法图与架构图、技术报告（Tech Report / Keynote）配图、张量/协议/硬件算力原理图、模型与系统 Benchmark 评测对比看板、Scaling Laws 与消融实验曲线。
+  2. **教育教学与知识沉淀场景**：课堂笔记图解（配合 `baocut-course-notes`）、书籍/课程机制学习卡（配合 `book-mechanism-cards`）、数理与科学概念科普讲解、同构趣味类比、常见误区纠偏卡、算法/数学 4–6 秒教学循环微动图。
+- **⛔ 一律不触发（明确排除边界）**：
+  - 电商与商业营销宣传海报、品牌广告物料、社交媒体封面图；
+  - 写实人物/风景摄影、纯艺术创意插画、头像与壁纸生成；
+  - Web / App 产品前端 UI 界面视觉设计稿（Mockup）；
+  - 与科技/教学无关的泛商业路演、宏观经济或金融财报图表。
 
 ---
 
@@ -35,8 +50,8 @@ description: 跨 Coding Agent（Antigravity / Claude Code / Codex / Cursor）全
 7. **`training-recipe-pipeline`**（Raschka / DeepSeek-R1 多阶段训练谱系）：横向 `STAGE 01..05` 演化流水线（Pretrain → SFT → RLVR → Distillation）+ 底部虚线分叉实验旁路（如 `R1-Zero` 纯 RL 支路）。
 8. **`hardware-roofline-sharding`**（GDM *Scaling Book* 算力屋顶与切分）：左半双对数 Roofline（HBM 带宽斜坡 + 峰值算力天花板 + 拐点 + 算子落点），右半 2D SPMD 行列切分与 `All-Gather / All-Reduce`。
 9. **`tradeoff-pareto-frontier`**（多目标 Pareto 非支配前沿）：2D 成本-准确率散点图叠加翠绿帕累托前沿包络线与右侧指标对照表。
-10. **`bento-dashboard`**（FT / Menlo 投研级 Bento 排行榜看板）：顶部大数字 KPI + 双栏编号 Bento 面板（横向精确条形+涨跌列、100% 构成条、紧凑微表）。
-11. **`quant-small-multiples`**（机构级多面板缩放与消融曲线）：2×2 对齐折线/柱图、虚线基线、事件阴影窗与**曲线末端直接数值标注**。
+10. **`bento-dashboard`**（技术评测基准 Bento 多维看板）：顶部核心技术指标 KPI + 双栏编号 Bento 面板（SWE-bench 等评测横向精确条形+涨跌列、数据集 100% 构成条、模型指标对比微表）。
+11. **`quant-small-multiples`**（科研实验多面板缩放与消融曲线）：2×2 对齐实验折线/柱图（Scaling Laws、`pass@k` 可靠性、消融对照）、虚线基线、阴影窗与**曲线末端直接数值标注**。
 12. **`math-intuition-grid`**（Tufte 数理直觉小多图 + 演化合成图）：2×2 黑墨概念曲线配绯红一句话直觉 + 最后一格概念演化关系 DAG。
 
 ### B. 教育概念讲解、同构类比、误区纠偏与微动图范式（方向二）
