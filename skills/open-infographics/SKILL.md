@@ -1,65 +1,104 @@
 ---
 name: open-infographics
-description: 基于内容结构与数据形态自动分类并绘制出版级高质量信息图（论文/Keynote 双闭环架构图、系统基础设施调度剖面图、投研级 Bento 多维数据看板、量化多面板趋势曲线、Tufte 数理直觉与分类图谱、概念心法叙事图）。在 Colab 环境下优先调度开源生图旗舰（Qwen-Image-2.1 / Qwen-Image-2.1-Turbo）执行结构化分区直出或“RGBA 透明插画 + 精确坐标图表”混合渲染，并自动校验文字清单、零溢出与零重叠。适用于课堂笔记图解、论文机制图、技术演讲配图与数据仪表盘。
+description: 跨 Coding Agent（Antigravity / Claude Code / Codex / Cursor）全局通用的开源教学与学术信息图/微动图生成技能。基于 SciEduVisBench-2026（32任务/112作品）实证结论，将课堂笔记、学术论文、硬核课程与学习卡片自动路由至 18 类验证视觉范式（含 Jay Alammar 张量流、3B1B 公式色彩绑定、DDIA 时序因果、Roofline 算力剖面、Pareto 前沿、Wizard Zines 四格漫画、Gentner 同构类比、无字几何证明、误区反驳卡及 4–6s 循环微动图），在 Google Colab 上按认知复杂度调度开源生图旗舰（Qwen-Image-2.1 / Qwen-Image-2.1-Turbo / Z-Image-Turbo RGBA + @2x 精确矢量合成），内置对比度、零裁切与运动帧确定性 QA。制作课堂笔记配图、论文架构图、教学类比图或微动图时务必触发。
 ---
 
-# Open Infographics：内容与数据自适应的开源高质量信息图系统
+# Open Infographics v2：全局跨 Agent 开源学术与教学视觉生成系统
 
-不同的知识与数据结构需要截然不同的视觉语法：把双层反馈架构画成卡通漫画会丢失工程拓扑，把多维排行榜或概率分布曲线直接丢给纯扩散模型则容易画歪刻度或写错小数。本技能将技术课程、学术论文、工程 Keynote 与专业投研报告的视觉表达归纳为 **6 大标准图解范式（Archetypes）**，并在 Google Colab 上优先调用开源生图旗舰 **`Qwen/Qwen-Image-2.1`**（及 8 步蒸馏版 **`Qwen-Image-2.1-Turbo`**）完成高质量出图。
-
----
-
-## 一、六大图解范式路由矩阵（Content & Data → Visual Archetype）
-
-先判断当前小节或数据集的**核心关系（FT Visual Vocabulary + 论文/Keynote 规范）**，严禁把所有内容强塞进同一种方框流：
-
-| 范式 ID (`archetype`) | 视觉原型来源 | 适用内容与数据特征 | 推荐画幅 | Colab 开源模型最优引擎 (`mode`) |
-| :--- | :--- | :--- | :--- | :--- |
-| **`dual-loop-arch`** | 顶会论文方法图 / AI Engineer Keynote（冰蓝双泳道架构） | 在线执行 + 离线演化双闭环、数据飞轮、Generator–Verifier–Updater 管线、多候选采样（`K=4`）+ 底部核心规模指标 | `16:9` (`1600×960`) | `qwen-hybrid`（开源 RGBA 3D/矢量徽标 + 正交双泳道蓝图）或 `qwen-direct`（`Qwen-Image-2.1` 分区架构直出） |
-| **`infra-schematic`** | 系统工程 Keynote / OSDI 调度剖面图（白底翠绿编号系统图） | 沙箱与权限边界、ACI/容器底座、多集群调度、KV Cache 分级卸载、攻击拦截链路、底部 `Optimized vs Typical` 时延对比 | `16:10` (`1600×1000`) | `qwen-hybrid`（开源 RGBA 系统节点图标 + 精确 `[A][B][C]` 块序列/资源利用率条/虚线边界框） |
-| **`bento-dashboard`** | FT / WSJ / Menlo 专业投研海报（顶部 KPI + 编号双栏 Bento 看板） | 基准评测排行榜（SWE-bench 等）、多模型/多脚手架横向对比、数据集构成占比、攻击成功率与成本对照表、严谨口径脚注 | `4:3` (`1440×1080`) | `qwen-hybrid`（开源 RGBA 主题视觉徽章 + 100% 精确比例横向条形图、涨跌差值列、堆叠占比条、排名微表） |
-| **`quant-small-multiples`** | 机构量化研报多面板图（*Herman's Note* 海军蓝/暗金/绯红多子图） | 数据规模缩放曲线（Scaling Laws）、`pass@k` vs `pass^k` 随 `k` 演化曲线、多步轨迹成本/准确率折线、消融实验柱状/折线组 | `16:10` (`1600×1020`) | `qwen-hybrid`（精确数学坐标 SVG 曲线/柱图 + 虚线基线 + 阴影事件窗 + **线尾直接数值标注** + 开源 RGBA 导览角标） |
-| **`math-intuition-grid`** | Tufte / 3Blue1Brown 数理直觉小多图 + 演化合成图（白底墨线+绯红高亮） | 3–6 个并列形式化概念/分布/指标家族（如三类数据信号、五元隐私规范、主动交互效用）+ 右下角“它们如何连在一起”演化 DAG | `4:3` (`1520×1140`) | `qwen-hybrid`（黑墨主曲线 + 绯红阴影/直觉短句 + 灰色现实案例 + 底部演化关系图） |
-| **`editorial-story`** | 技术心法叙事图 / 课程全景地图（暖白编辑部矢量插画） | 炉边谈话工程心法（如快速原型 vs 瀑布规格）、人机协同决策故事、定性论证链课程地图（`map`） | `16:9` (`1920×1088`) 或 `3:2` (`1536×1024`) | **`qwen-direct`**（Colab `Qwen/Qwen-Image-2.1` 结构化分区设计简报直出高清完整插画信息图） |
-
-> **复用友好画幅原则**：默认优先采用 `16:9` / `16:10` / `4:3` 横版画幅（`1440–1920px` 宽）。横版图解既符合论文与 Keynote 视觉习惯，又能在复用到 `book-mechanism-cards`（`410px` 逻辑中栏 → `820px @2x`）时保持约 `245–310px` 的黄金高度，绝不撑破单卡 `4,300px` 上限。
+本技能让 **Antigravity、Claude Code、Codex、Cursor** 等所有本地 Coding Agent 共享同一套经过 **`SciEduVisBench-2026`（16 大类 × 32 题 = 112 件作品）** 实测验证的开源生图流水线。因为全部能力封装在全局 CLI **`open-infographics`**（位于 `~/.local/bin/open-infographics`，指向 `~/.agents/skills/open-infographics/scripts/infographic_studio.py`）中，不依赖任何特定 IDE 的内置生图私有接口，任何 Agent 在任意工作目录均可直接调用 Google Colab 云端 GPU 出图。
 
 ---
 
-## 二、标准四步工作流
+## 一、核心认知复杂度路由法则（源自 112 幅实测的核心铁律）
 
-### Step 1：提取真实证据与受控文字清单（`labels`）
-所有图解严格遵守“**只重组、不编造**”铁律：
-1. 先从课堂笔记（或论文/数据源）确定依据条目 `refs`，提取图上允许出现的短语与精确数字列表 `labels`（建议 6–16 条短语，数字逐字照抄原文）。
-2. 自动判定或核对最匹配的图解范式：
-   ```bash
-   python3 <skill>/scripts/infographic_studio.py classify --spec visual-spec.json
-   ```
+实证评测揭示了纯扩散模型的**「优雅幻觉（Hallucinated Elegance）」**：端到端生图模型在单概念直觉图（`D1`）上极具亲和力，但在多组件耦合与离散数学守恒题（`D2 / D3`）上极易「画得极美但算错格子、画歪坐标或融化小字」。因此必须按**认知复杂度（`D1 / D2 / D3`）**执行三路引擎分工：
 
-### Step 2：编写结构化图解规格 `visual-spec.json`
-不同范式共享统一顶层头（`id`, `archetype`, `mode`, `title`, `subtitle`, `kicker`, `labels`, `footer`），并按范式填入对应结构化载荷（详见 [references/taxonomy-and-prompts.md](references/taxonomy-and-prompts.md)）：
-- `dual-loop-arch`：`lanes`（如“在线执行”与“离线训练”两条泳道节点）、`feedback_edges`（跨泳道正交反馈箭头）、`kpis`（底部 3 组红/蓝大数字指标）。
-- `infra-schematic`：`top_bar`（全局容量/入口条）、`clusters`（带 `①..⑥` 翠绿编号徽标的子系统虚线框、块数组 `blocks`、分层进度条 `tiers`）、`timeline_compare`（底部 `Optimized` vs `Typical` 对比轴）。
-- `bento-dashboard`：`kpis`（顶部 3–6 张核心指标卡）、`panels`（`01..06` 编号 Bento 卡：支持 `hbar` 横向条形+差值列、`stacked` 100% 构成条、`table` 紧凑排行表）。
-- `quant-small-multiples`：`charts`（2–6 个精确坐标子图：支持 `line` / `bar` / `dual_line`、`baseline` 虚线参考线、`shade` 阴影窗口、线尾直接数值标注 `callout`）。
-- `math-intuition-grid`：`concepts`（`①..⑥` 概念/曲线面板：标题 + 绯红一句话直觉 + 灰色实例 + 函数曲线或示意类型）+ `synthesis_dag`（演化连接图节点与边）。
-- `editorial-story`：`zones`（3–4 个视觉叙事分区 + 角色/场景视觉提示 `rgba_prompt`）+ `bottom_banner`（一句话收束横幅）。
+| 引擎模式 (`mode`) | 底层开源模型与分工 | 适用认知难度与任务特征 | 严苛护栏（违反必翻车） |
+| :--- | :--- | :--- | :--- |
+| **`qwen-hybrid`**<br>*(默认主力 · 实测 95.3/100)* | Colab 开源模型（`Z-Image-Turbo` 9步极速或 `Qwen-Image-2.1`）**只生成无文字的 4 通道原生透明主题插画/3D 图标（`RGBA`）** + 本地无头 Chrome `@2x` 精确绘制 SVG/HTML5 坐标、公式与中文标签 | **`D2 / D3` 高精度任务（占笔记配图 80%）**：双闭环架构、张量维度 `[B,H,T,d_k]`、色彩绑定公式、时序因果、注意力矩阵、Roofline、Pareto 前沿、Bento 看板、量化曲线、无字几何证明、分步演算 `Δ`、纠偏/Frayer 边界卡 | `rgba_prompt` **严禁要求模型在图标内写字**；所有文字与数字 100% 由浏览器矢量层从 `labels` 精确排版。 |
+| **`qwen-direct`**<br>*(D1 叙事直出 · 实测 D1 97.1/100)* | Colab `L4 / A100` 上调用原生双语旗舰 **`Qwen/Qwen-Image-2.1`**（32–36步）或 **`Qwen-Image-2.1-Turbo`**（8步）端到端直出完整图文信息图 | **`D1` 空间叙事与视觉隐喻（占笔记配图 15%）**：课程全景地图 `editorial-story`、4 格概念漫画 `concept-comic`、低密度定性心法故事图 | 1. 必须用 `open-infographics prompt` 编译**结构化分区简报**，严禁塞入未清洗正文散点数字；<br>2. 标签控制在 `<= 12` 条短词；<br>3. **严禁用 `Z-Image-Turbo` 直出中文图**（6B 模型在 `D3` 汉字笔画会粘连融化，系统已自动拦截并路由至 `Qwen-Image-2.1` 家族）。 |
+| **`anim-loop`**<br>*(动态微演示 · 实测 97+/100)* | 2x 超采样同步状态画布 / Colab `Manim CE`（配 `Noto Sans CJK SC`），生成 4–6s 无缝循环 `.gif` + `2×2` 分镜检视条 | **瞬态过程与参数演化（占笔记配图 5%）**：BPE/KV-Cache 算法步进、Softmax 温度 $T$ 连续扫描、协议握手与提示注入安全拦截 `anim-micro-loop` | **严禁用纯文生视频模型（如 `Wan2.1`）生成教学动图**（文字全为不可读乱码且坐标轴漂移）；必须保持静止空间锚点、变换前聚光灯高亮与末帧 `≥ 0.8s` 静止驻留。 |
 
-### Step 3：Colab 开源模型批量生成与合成（优先路径）
-在 Colab 可用时，将一讲或多讲的全部 `visual-spec.json` 汇总为 `batch.json`，**单次挂载 `L4`/`A100` 会话批量跑完开源模型出图与 `@2x` 合成**（避免逐张开关机浪费时间与 CU）：
-```bash
-python3 <skill>/scripts/infographic_studio.py colab-batch \
-  --manifest <run>/visuals/batch.json \
-  --out-dir <run>/visuals \
-  --gpu L4
-```
-- 对 `mode: "qwen-direct"` 条目：自动将 `spec` 编译为无噪声的**结构化分区设计简报（Structured Zone Design Brief）**（自动剔除未列入 `labels` 的杂散数字，根治乱画伪图表问题），在 Colab GPU 上调用 `Qwen/Qwen-Image-2.1`（32 步高精直出）生成完整信息图。
-- 对 `mode: "qwen-hybrid"` 条目：在同一个 Colab `Qwen-Image-2.1` 会话中生成 **4 通道原生透明底插画徽章（`RGBA color_type=6`）**，随即嵌入精确坐标 HTML5/SVG 图表模板，经无头 Chrome `@2x` 渲染并执行 DOM 级越界/重叠/文字核验。
-- 若离线或无 Colab 环境，可直接运行本地确定性高精度渲染兜底：
+---
+
+## 二、18 大验证视觉范式速查表（Content & Data → Archetype）
+
+动笔前先根据该小节的**核心因果/数据结构**选择对应 `archetype`（完整 JSON 字段模板见 [references/taxonomy-and-prompts.md](references/taxonomy-and-prompts.md)）：
+
+### A. 学术论文、系统架构与硬核技术 YouTuber 范式（方向一）
+1. **`dual-loop-arch`**（论文/Keynote 双闭环系统架构）：在线执行 + 离线精炼飞轮、`K` 候选采样堆叠 + 底部 3 项核心 KPI。
+2. **`infra-schematic`**（OSDI 系统基础设施与沙箱剖面）：顶部全局容量条、`①..⑥` 翠绿虚线安全域/集群框、`[A][B][X*]` 块序列 + 底部 `Optimized vs Typical` 时延条。
+3. **`tensor-shape-flow`**（Jay Alammar / Karpathy 张量维度流）：带色彩切片的张量块流水线，每条边强制标注 `[B, H, T, d_k]` 维度契约，支持 `❄️ 冻结权重 vs 🔥 可训练 LoRA/KV 旁路` 并联对比。
+4. **`color-equation-anatomy`**（3Blue1Brown / Welch Labs 公式色彩绑定）：顶部深色公式横幅中每个代数符号赋予专属色相，1:1 同色直连下方几何投影与物理直觉卡片。
+5. **`sequence-causality-timeline`**（ByteByteGo /《DDIA》时序与因果图）：顶部节点生命线（Client/Leader/Follower）+ 严格单调递增编号事件行与脑裂/过期令牌拦截标红。
+6. **`circuit-attribution-matrix`**（Distill / Anthropic 电路归因与热力矩阵）：2D 下三角因果遮罩（`-∞`）注意力权重矩阵 + 右侧 `Query ⟹ Key` 电路归因路径卡。
+7. **`training-recipe-pipeline`**（Raschka / DeepSeek-R1 多阶段训练谱系）：横向 `STAGE 01..05` 演化流水线（Pretrain → SFT → RLVR → Distillation）+ 底部虚线分叉实验旁路（如 `R1-Zero` 纯 RL 支路）。
+8. **`hardware-roofline-sharding`**（GDM *Scaling Book* 算力屋顶与切分）：左半双对数 Roofline（HBM 带宽斜坡 + 峰值算力天花板 + 拐点 + 算子落点），右半 2D SPMD 行列切分与 `All-Gather / All-Reduce`。
+9. **`tradeoff-pareto-frontier`**（多目标 Pareto 非支配前沿）：2D 成本-准确率散点图叠加翠绿帕累托前沿包络线与右侧指标对照表。
+10. **`bento-dashboard`**（FT / Menlo 投研级 Bento 排行榜看板）：顶部大数字 KPI + 双栏编号 Bento 面板（横向精确条形+涨跌列、100% 构成条、紧凑微表）。
+11. **`quant-small-multiples`**（机构级多面板缩放与消融曲线）：2×2 对齐折线/柱图、虚线基线、事件阴影窗与**曲线末端直接数值标注**。
+12. **`math-intuition-grid`**（Tufte 数理直觉小多图 + 演化合成图）：2×2 黑墨概念曲线配绯红一句话直觉 + 最后一格概念演化关系 DAG。
+
+### B. 教育概念讲解、同构类比、误区纠偏与微动图范式（方向二）
+13. **`editorial-story`**（课程全景地图与工程心法叙事）：暖米白 3–4 分区卡片 + 底部一句话收束横幅（适合 `qwen-direct` 或 `qwen-hybrid`）。
+14. **`concept-comic`**（Julia Evans *Wizard Zines* 4 格技术漫画）：2×2 粗墨框分镜，每格对比 `💬 你敲的表层命令/对话` 与 `⚙️ 底层真实发生的系统机制`。
+15. **`structural-analogy`**（*Kurzgesagt* / Gentner 结构映射类比）：左栏暖色生活源域 `⇔` 右栏蓝色技术目标域逐行 1:1 对齐，**底部强制附带红色「⚠️ 类比失效边界（Breakdown Limit）」横幅**防止过度引申。
+16. **`visual-proof-step`**（*Brilliant* 无字几何证明 & Sweller 分步推演）：支持嵌套 L 型磬折形方格面积/计数守恒图（`gnomon_n`）与每步高亮增量 `Δ` 的分步推导卡。
+17. **`refutation-boundary`**（误区陷阱纠偏 & Frayer 四象限边界卡）：左右对称对比 `❌ 常见直觉误区` vs `✅ 真实底层机制`，或四象限 Frayer 卡（定义 / 必备特征 / 合法正例 / **贴近阈值的近似反例 Near-Miss Non-Examples**）。
+18. **`anim-micro-loop`**（Tversky/Lowe 4–6s 循环教学微动图）：输出 `1280×720` 无缝循环 `.gif` + 自动生成 `*_filmstrip.jpg` 四帧时间戳分镜条。
+
+---
+
+## 三、在制作笔记时的标准五步生图流程（所有 Agent 通用）
+
+### 第 1 步：先定完整笔记证据，提取受控文字白名单 `labels`
+- **铁律**：先写完该节正文与引用依据 `refs`，再从正文中逐字摘出允许出现在图上的短语与精确数字列表 `labels`（建议 6–15 条，严禁编造原文没有的数字）。
+
+### 第 2 步：为一课（或一批卡片）编写 `visual-spec.json` 并汇总为 `batch.json`
+- 不要为每张图单独开关一次 Colab 虚拟机！**将整堂课所有小节的 `spec`（含课程地图 `map`、`s01..s08` 静态图解及可选动图）放进同一个 `batch.json` 数组**（单批单次挂载 Colab L4 仅需 ~2–4 分钟、消耗约 `0.3–0.5 CU`，比逐张启动节省 85% 等待时间）：
   ```bash
-  python3 <skill>/scripts/infographic_studio.py render --spec visual-spec.json --out raw-s03.png
+  # 可选：单张预检路由范式与推荐引擎模式
+  open-infographics classify --spec <run>/visuals/spec-s03.json
   ```
 
-### Step 4：逐张目视核验与网页压缩适配
-1. 用 `read_file` 逐张查看生成的 PNG：确认中文/英文无错字乱码、箭头方向与原文因果一致、数据条/曲线比例准确、无压线或裁切。
-2. 若用于 `baocut-course-notes`，调用 `illustrate.py fit --in raw-s03.png --out visuals/s03.jpg --max 1600` 压缩至 `< 1.5 MB` 并写入 `notes.json` 的 `visual` 字段（保留完整 `labels` 与 `refs` 供外部评审核对）。
+### 第 3 步：一键调度 Colab 开源模型批量出图 + `@2x` 合成 + 自动像素质检
+```bash
+open-infographics colab-batch \
+  --manifest <run>/visuals/batch.json \
+  --out-dir <run>/visuals/raw \
+  --model auto
+```
+- **后台自动完成了什么**：
+  1. 自动连接本机已授权的 Google Colab 会话池（任务跑完 `finally` 块自动销毁会话，确保 **0 台残留计费机器**；若总图数 `> 20` 张，自动按 20 张安全切片防 60 分钟代理断连）；
+  2. 对 `qwen-direct` 条目调用 `Qwen/Qwen-Image-2.1`（L4/A100 无缝全帧 VAE 解码，消除拼接竖纹；T4 自动切换 8 步 `Qwen-Image-2.1-Turbo`）；
+  3. 对 `qwen-hybrid` 条目调用开源模型生成 4 通道透明主题徽章（`rgba_assets/*_emblem.png`），随即唤起本机无头 Chrome 按 `@2x` Retina 合成精确 SVG/DOM 并检验零水平溢出；
+  4. 对 `anim-micro-loop` 条目直接生成循环 `.gif` 与 `2×2` 分镜检视条 `*_filmstrip.jpg`；
+  5. 对每张产出自动执行 Tier-1 视觉遥测（`p99/p01 ≥ 4.5` 纸墨对比度、`1.5%` 边缘零贴边裁切、非静止伪动图），汇总写入 `<run>/visuals/raw/infographic_report.json`。
+- *离线 / 无 Colab 兜底*：若当前无网络或用户要求纯本地运行，加 `--backend local`（或单张运行 `open-infographics render --spec spec.json --out raw-s03.png`）即可零云端开销出图。
+
+### 第 4 步：Agent 逐张视觉复核（必须用视觉读图工具看一眼！）
+- 先检查 `infographic_report.json` 中所有条目的 `problems` 为空且 `qa.passed == true`；
+- 再用 Agent 自身的读图工具（Antigravity 的 `read_file` / Claude Code 的 `Read` / Codex & Cursor 的图像读取）**逐张打开生成的 PNG（动图打开对应的 `*_filmstrip.jpg` 四帧分镜图）目视核验**：确认无中英错别字、无 `☒` 缺字方块、因果箭头方向与笔记完全一致。
+
+### 第 5 步：压缩适配写入课堂笔记（并可零成本复用到学习卡片）
+- 若在 `baocut-course-notes` 流程中：
+  - 静态图调用 `python3 ~/.agents/skills/baocut-course-notes/scripts/illustrate.py fit --in <run>/visuals/raw/s03.png --out <run>/visuals/s03.jpg --max 1600` 压缩至 `< 1.5 MB`；
+  - 循环微动图直接复制 `.gif` 至 `<run>/visuals/s05.gif`；
+  - 写入 `notes.json` 对应小节的 `visual` 字段（`path`, `alt`, `refs`, `labels`）。
+- 若后续继续用 `book-mechanism-cards` 制作机制学习卡：直接在卡片 JSON 中填写 `"reuse_visual": "<run>/visuals/s03.jpg"`，横版 `16:9 / 4:3` 高清图可直接无损嵌入 `1440px @2x` 学习卡！
+
+---
+
+## 四、跨 Coding Agent 兼容与沙箱权限说明（必读）
+
+本技能已同步挂载至本机全部 Coding Agent 的全局技能目录，命令完全一致：
+
+| Coding Agent | 全局技能自动发现路径 | 执行 `open-infographics` 时的沙箱与权限注意点 |
+| :--- | :--- | :--- |
+| **Antigravity** | `~/.gemini/config/skills/open-infographics`<br>`~/.agents/skills/open-infographics` | 直接通过 `run_command` 运行 `open-infographics colab-batch ...`（建议 `WaitMsBeforeAsync: 10000` 后台异步等待通知），完成后用 `read_file` 看图核验。 |
+| **Claude Code** | `~/.claude/skills/open-infographics` | 直接通过 Bash 工具运行 `open-infographics colab-batch ...`，完成后用 `Read` 工具打开 PNG / `*_filmstrip.jpg` 逐张核验。 |
+| **Codex (`codex`)** | `~/.codex/skills/open-infographics` | Codex 默认沙箱禁网且拦截钥匙串与无头 Chrome：**执行 `colab-batch` 或 `render` 时，第一次即申请提权在沙箱外运行**（用于读取 macOS Keychain 的 `colab` OAuth 令牌及启动本地 Headless Chrome），不要修改 `HOME` 绕过。 |
+| **Cursor (`cursor-agent`)** | `~/.cursor/skills/open-infographics` | 同上，`colab-batch` 与 `render` 涉及云端 Colab 连接与本地 Headless Chrome，直接申请**“在沙箱外运行”**即可。 |
+
+### 运维安全兜底
+- 任何时候若中途手动中断了批量任务，可运行 `cd ~/learning-machine/colab-kitchen && uv run kitchen doctor` 确认当前活跃 Colab VM 数量为 `0`（必要时 `uv run kitchen panic-stop` 一键清零）。

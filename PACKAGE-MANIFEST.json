@@ -253,8 +253,8 @@
     },
     {
       "path": "skills/baocut-course-notes/SKILL.md",
-      "bytes": 14573,
-      "sha256": "17a4c55049e09d853f4c28e3a8d3d8cdef90bfd860e2ca361050d402f28bcf29"
+      "bytes": 15177,
+      "sha256": "1895bc41ff82d6cd9f2f2f0bd1b27f8fa7121d3d2bfa1a671e4032d13406d282"
     },
     {
       "path": "skills/baocut-course-notes/agents/openai.yaml",
@@ -363,8 +363,8 @@
     },
     {
       "path": "skills/baocut-course-notes/scripts/illustrate.py",
-      "bytes": 9022,
-      "sha256": "d224ec41c3a92e887bb9ef566e69b566dccdaf9a19f8c707beb931dc74553900"
+      "bytes": 9411,
+      "sha256": "888331e48912ae997cd259253c909b9417a9ae128c6fe8a627ceab19e8f71490"
     },
     {
       "path": "skills/baocut-course-notes/scripts/layered.py",
@@ -503,23 +503,28 @@
     },
     {
       "path": "skills/open-infographics/SKILL.md",
-      "bytes": 8292,
-      "sha256": "ff6fb52debde618ce7f31c28e6cafb2878fa243c8d6a6ef3d9bdc334d1c189a8"
+      "bytes": 13514,
+      "sha256": "cce1181ae2abfa0a5a83716107d827b48316c81ca77f2c266f9522d221e38603"
     },
     {
       "path": "skills/open-infographics/references/taxonomy-and-prompts.md",
-      "bytes": 6438,
-      "sha256": "43e3facba3d821847deae0e82a67ef3d6b3badcecc558c2dd125512d169870c5"
+      "bytes": 8417,
+      "sha256": "e2ec3ed174244702c050927297bbda749a29052e85affc240389957054740859"
+    },
+    {
+      "path": "skills/open-infographics/scripts/archetypes_v2.py",
+      "bytes": 54780,
+      "sha256": "8515e76d32a0cd3b4e5c4ba5372f0da3720e08d2a2348a78d77d6c9dab54ec2d"
     },
     {
       "path": "skills/open-infographics/scripts/infographic_studio.py",
-      "bytes": 67087,
-      "sha256": "5caeb8e962f21217bf66f36382711e6b769ea89d27152c0d14bbad75b955dd4a"
+      "bytes": 75157,
+      "sha256": "3cc6a5d0bbe71e2e36d7068c304b92b317031a7ddd7652c660e51246a5672043"
     },
     {
       "path": "skills/open-infographics/scripts/test_infographic_studio.py",
-      "bytes": 6084,
-      "sha256": "e35a3db057d3aa7994111281f60f794fb31902a85364c9d7d4fb50daccb0f916"
+      "bytes": 9415,
+      "sha256": "55d0ca11ea8b1d3a2607d8f4643e9c103e0d1c3e85d4e7f89a06a9670b5796de"
     },
     {
       "path": "tools/install_skill.py",

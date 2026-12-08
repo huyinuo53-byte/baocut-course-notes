@@ -61,8 +61,22 @@ def prompt(args):
     print(text if args.plain else dump({'ref': args.ref, 'size': size, 'target': visual.get('path'), 'prompt': text}))
 
 
-CODE_VISUALS = [Path(__file__).resolve().parents[2] / 'code-visuals', Path.home() / '.claude/skills/code-visuals']
-OPEN_INFOGRAPHICS = [Path(__file__).resolve().parents[2] / 'open-infographics', Path.home() / '.gemini/config/skills/open-infographics', Path.home() / '.claude/skills/open-infographics']
+CODE_VISUALS = [
+    Path(__file__).resolve().parents[2] / 'code-visuals',
+    Path.home() / '.agents/skills/code-visuals',
+    Path.home() / '.gemini/config/skills/code-visuals',
+    Path.home() / '.claude/skills/code-visuals',
+    Path.home() / '.codex/skills/code-visuals',
+    Path.home() / '.cursor/skills/code-visuals',
+]
+OPEN_INFOGRAPHICS = [
+    Path(__file__).resolve().parents[2] / 'open-infographics',
+    Path.home() / '.agents/skills/open-infographics',
+    Path.home() / '.gemini/config/skills/open-infographics',
+    Path.home() / '.claude/skills/open-infographics',
+    Path.home() / '.codex/skills/open-infographics',
+    Path.home() / '.cursor/skills/open-infographics',
+]
 
 
 def studio(args):

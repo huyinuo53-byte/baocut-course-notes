@@ -28,13 +28,41 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+# Ensure sibling v2 module imports cleanly even when invoked via ~/.local/bin symlink
+_SCRIPT_DIR = Path(__file__).resolve().parent
+if str(_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_DIR))
+
+from archetypes_v2 import (  # noqa: E402
+    V2_ASPECTS,
+    V2_RENDERERS,
+    V2_STYLE_BRIEFS,
+    render_anim_micro_loop,
+    run_visual_qa,
+)
+
 ARCHETYPES = (
+    # Core 6 foundation archetypes
     "dual-loop-arch",
     "infra-schematic",
     "bento-dashboard",
     "quant-small-multiples",
     "math-intuition-grid",
     "editorial-story",
+    # 7 Academic / Hardcore Tech Creator archetypes (SciEduVisBench-2026 Direction 1)
+    "tensor-shape-flow",
+    "color-equation-anatomy",
+    "sequence-causality-timeline",
+    "circuit-attribution-matrix",
+    "training-recipe-pipeline",
+    "hardware-roofline-sharding",
+    "tradeoff-pareto-frontier",
+    # 4 Educational / Pedagogical Static archetypes + 1 Micro-Animation archetype (Direction 2)
+    "concept-comic",
+    "structural-analogy",
+    "visual-proof-step",
+    "refutation-boundary",
+    "anim-micro-loop",
 )
 
 CHROME_CANDIDATES = [
@@ -66,10 +94,34 @@ def find_chrome() -> str:
 
 
 def classify_spec(spec: dict[str, Any]) -> dict[str, str]:
-    """Deterministically classify content & data structure into one of the 6 canonical archetypes."""
+    """Deterministically classify content & data structure into one of the 18 validated archetypes."""
     explicit = spec.get("archetype")
     if explicit in ARCHETYPES:
         arch = explicit
+    elif spec.get("frames") or spec.get("fps"):
+        arch = "anim-micro-loop"
+    elif spec.get("tensors") or spec.get("parallel_branch"):
+        arch = "tensor-shape-flow"
+    elif spec.get("equation_lhs") or (spec.get("terms") and isinstance(spec.get("terms"), list) and spec["terms"] and isinstance(spec["terms"][0], dict)):
+        arch = "color-equation-anatomy"
+    elif spec.get("actors") and spec.get("events"):
+        arch = "sequence-causality-timeline"
+    elif spec.get("matrix") or spec.get("attribution_edges"):
+        arch = "circuit-attribution-matrix"
+    elif spec.get("stages") or spec.get("bypass_branch"):
+        arch = "training-recipe-pipeline"
+    elif spec.get("ridge_label") or spec.get("sharding_steps"):
+        arch = "hardware-roofline-sharding"
+    elif spec.get("points") and any(isinstance(p, dict) and "pareto" in p for p in spec["points"]):
+        arch = "tradeoff-pareto-frontier"
+    elif spec.get("comic_panels"):
+        arch = "concept-comic"
+    elif spec.get("mappings") or spec.get("breakdown_limit"):
+        arch = "structural-analogy"
+    elif spec.get("gnomon_n") or (spec.get("steps") and any(isinstance(s, dict) and ("delta" in s or "state" in s) for s in spec["steps"])):
+        arch = "visual-proof-step"
+    elif spec.get("misconception") or spec.get("true_mechanism") or spec.get("frayer"):
+        arch = "refutation-boundary"
     elif spec.get("charts"):
         arch = "quant-small-multiples"
     elif spec.get("concepts") or spec.get("synthesis_dag"):
@@ -82,7 +134,21 @@ def classify_spec(spec: dict[str, Any]) -> dict[str, str]:
         arch = "dual-loop-arch"
     else:
         blob = json.dumps(spec, ensure_ascii=False).lower()
-        if any(k in blob for k in ("pass^k", "pass@k", "scaling", "曲线", "折线", "ablation", "trend")):
+        if any(k in blob for k in ("roofline", "算术强度", "flops/byte", "all-reduce", "spmd")):
+            arch = "hardware-roofline-sharding"
+        elif any(k in blob for k in ("pareto", "帕累托", "非支配前沿")):
+            arch = "tradeoff-pareto-frontier"
+        elif any(k in blob for k in ("[b, ", "kv_cache", "lora", "张量维度", "head_dim")):
+            arch = "tensor-shape-flow"
+        elif any(k in blob for k in ("lamport", "happens-before", "时序因果", "脑裂")):
+            arch = "sequence-causality-timeline"
+        elif any(k in blob for k in ("常见误区", "frayer", "近似反例", "misconception")):
+            arch = "refutation-boundary"
+        elif any(k in blob for k in ("类比失效", "源域", "目标域", "analogy")):
+            arch = "structural-analogy"
+        elif any(k in blob for k in ("四格漫画", "wizard zine", "底层真相")):
+            arch = "concept-comic"
+        elif any(k in blob for k in ("pass^k", "pass@k", "scaling", "曲线", "折线", "ablation", "trend")):
             arch = "quant-small-multiples"
         elif any(k in blob for k in ("分布", "正态", "幂律", "taxonomy", "分类图谱", "连在一起")):
             arch = "math-intuition-grid"
@@ -96,8 +162,13 @@ def classify_spec(spec: dict[str, Any]) -> dict[str, str]:
             arch = "editorial-story"
 
     mode = spec.get("mode")
-    if mode not in ("qwen-direct", "qwen-hybrid", "local"):
-        mode = "qwen-direct" if arch == "editorial-story" else "qwen-hybrid"
+    if arch == "anim-micro-loop":
+        mode = "anim-loop"
+    elif mode not in ("qwen-direct", "qwen-hybrid", "local"):
+        # Empirical routing from SciEduVisBench-2026:
+        # D1 narrative/metaphor archetypes excel with Qwen-Image-2.1 direct Structured Zone Briefs;
+        # D2/D3 quantitative, algebraic, tensor-shape, and proof archetypes default to Open-Hybrid (RGBA + exact SVG/DOM).
+        mode = "qwen-direct" if arch in ("editorial-story", "concept-comic") else "qwen-hybrid"
     return {"archetype": arch, "mode": mode}
 
 
@@ -140,12 +211,22 @@ def compile_qwen_prompt(spec: dict[str, Any]) -> dict[str, Any]:
             "A 16:9 warm-ivory (#FAF7F0) modern editorial technical infographic with crisp flat-vector spot illustrations, structured 3-column rounded cards in deep forest-green (#1F4738), "
             "terracotta (#B6533F), and slate-blue (#2F5D7C), bold Chinese typography, clear directional flow arrows, and a concise bottom takeaway banner."
         ),
+        **V2_STYLE_BRIEFS,
+        "anim-micro-loop": "A 16:9 synchronized pedagogical state-transition storyboard with fixed spatial anchors and spotlight highlights.",
     }
 
     zones: list[str] = [f'- [Header Band]: Main title "{title}"' + (f' with subtitle "{subtitle}"' if subtitle else "")]
     if spec.get("zones"):
         for idx, z in enumerate(spec["zones"], 1):
             zones.append(f'- [Zone {idx}]: "{z.get("heading", "")}" — {z.get("visual", "")}')
+    elif spec.get("comic_panels"):
+        for idx, cp in enumerate(spec["comic_panels"][:4], 1):
+            zones.append(f'- [Comic Panel {idx} "{cp.get("title", "")}"]: speech "{cp.get("speech", "")}" | under-the-hood "{cp.get("hood", "")}"')
+    elif spec.get("mappings"):
+        for idx, mp in enumerate(spec["mappings"], 1):
+            zones.append(f'- [Analogy Pair {idx}]: "{mp.get("source", "")}" <=> "{mp.get("target", "")}"')
+        if spec.get("breakdown_limit"):
+            zones.append(f'- [Breakdown Limit Banner]: "{spec["breakdown_limit"]}"')
     elif spec.get("lanes"):
         for idx, lane in enumerate(spec["lanes"], 1):
             node_names = " -> ".join(f'"{n["title"]}"' for n in lane.get("nodes", []))
@@ -184,6 +265,8 @@ def compile_qwen_prompt(spec: dict[str, Any]) -> dict[str, Any]:
         "quant-small-multiples": ("16:9", 1600, 992),
         "math-intuition-grid": ("4:3", 1536, 1152),
         "editorial-story": ("16:9", 1600, 960),
+        **V2_ASPECTS,
+        "anim-micro-loop": ("16:9", 1280, 720),
     }
     aspect, w, h = aspect_by_arch[arch]
     return {
@@ -903,6 +986,7 @@ RENDERERS = {
     "quant-small-multiples": _html_quant_small_multiples,
     "math-intuition-grid": _html_math_intuition_grid,
     "editorial-story": _html_editorial_story,
+    **V2_RENDERERS,
 }
 
 
@@ -938,6 +1022,11 @@ def render_spec_to_png(
 ) -> dict[str, Any]:
     info = classify_spec(spec)
     arch = info["archetype"]
+    if arch == "anim-micro-loop" or out_path.suffix.lower() == ".gif":
+        rep = render_anim_micro_loop(spec, out_path)
+        rep["problems"] = rep["qa"].get("issues", [])
+        rep["missing_labels"] = []
+        return rep
     builder = RENDERERS[arch]
     page_html, vw = builder(spec, rgba_path)
     page_html = page_html.replace("</body>", f"<script>{QA_JS}</script></body>")
@@ -1016,12 +1105,7 @@ def _find_colab_kitchen() -> Path:
     raise RuntimeError("colab-kitchen not found; set COLAB_KITCHEN_ROOT")
 
 
-def run_colab_batch(manifest_path: Path, out_dir: Path, *, gpu: str | None = None, model: str = "auto", backend: str = "colab") -> dict[str, Any]:
-    kitchen_root = _find_colab_kitchen()
-    if str(kitchen_root) not in sys.path:
-        sys.path.insert(0, str(kitchen_root))
-    from colab_kitchen.capabilities.media_studio.open_image_service import OpenImageRequest, OpenImageService
-
+def run_colab_batch(manifest_path: Path, out_dir: Path, *, gpu: str | None = None, model: str = "auto", backend: str = "colab", chunk_size: int = 20) -> dict[str, Any]:
     payload = json.loads(manifest_path.read_text(encoding="utf-8"))
     specs: list[dict[str, Any]] = payload["items"] if isinstance(payload, dict) else payload
     out_dir = out_dir.expanduser().resolve()
@@ -1029,15 +1113,43 @@ def run_colab_batch(manifest_path: Path, out_dir: Path, *, gpu: str | None = Non
     rgba_dir = out_dir / "rgba_assets"
     rgba_dir.mkdir(parents=True, exist_ok=True)
 
-    img_reqs: list[OpenImageRequest] = []
+    img_reqs: list[Any] = []
     plan: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    has_direct = False
+
+    # Lazy-load colab-kitchen only if we actually have Colab image requests (pure anim-loop or skip_rgba batches work standalone)
+    OpenImageRequest = None
+    OpenImageService = None
+
+    def _ensure_kitchen() -> None:
+        nonlocal OpenImageRequest, OpenImageService
+        if OpenImageRequest is None:
+            kitchen_root = _find_colab_kitchen()
+            if str(kitchen_root) not in sys.path:
+                sys.path.insert(0, str(kitchen_root))
+            from colab_kitchen.capabilities.media_studio.open_image_service import (
+                OpenImageRequest as _Req,
+                OpenImageService as _Svc,
+            )
+            OpenImageRequest, OpenImageService = _Req, _Svc
+
     for sp in specs:
         compiled = compile_qwen_prompt(sp)
-        # When model == 'auto', use qwen-hybrid if GPU may be downgraded T4 so text/numbers remain 100% browser-crisp while open-source DiT renders bespoke RGBA emblems in ~10s/img
-        eff_mode = "qwen-hybrid" if (model == "auto" and compiled["mode"] == "qwen-direct" and sp.get("zones")) else compiled["mode"]
+        if compiled["archetype"] == "anim-micro-loop":
+            compiled["mode"] = "anim-loop"
+            plan.append((sp, compiled))
+            continue
+
+        # Guardrail: never allow z-image-turbo to directly render full Chinese text infographics
+        eff_mode = compiled["mode"]
+        if model == "z-image-turbo" and eff_mode == "qwen-direct":
+            eff_mode = "qwen-hybrid"
         compiled["mode"] = eff_mode
         plan.append((sp, compiled))
+
         if eff_mode == "qwen-direct":
+            _ensure_kitchen()
+            has_direct = True
             img_reqs.append(
                 OpenImageRequest(
                     id=f"{compiled['id']}__direct",
@@ -1045,12 +1157,13 @@ def run_colab_batch(manifest_path: Path, out_dir: Path, *, gpu: str | None = Non
                     aspect_ratio=compiled["aspect_ratio"],
                     width=compiled["width"],
                     height=compiled["height"],
-                    steps=int(sp.get("steps") or (8 if ("turbo" in model or model == "auto") else 32)),
+                    steps=int(sp.get("steps") or (8 if "turbo" in model else 32)),
                     seed=int(sp.get("seed", 42)),
                     transparent=False,
                 )
             )
-        elif eff_mode == "qwen-hybrid" and not sp.get("skip_rgba", False):
+        elif eff_mode == "qwen-hybrid" and not sp.get("skip_rgba", False) and backend != "local":
+            _ensure_kitchen()
             img_reqs.append(
                 OpenImageRequest(
                     id=f"{compiled['id']}__rgba",
@@ -1064,31 +1177,58 @@ def run_colab_batch(manifest_path: Path, out_dir: Path, *, gpu: str | None = Non
                 )
             )
 
-    open_run_meta: dict[str, Any] = {}
+    open_run_meta: list[dict[str, Any]] = []
     generated_by_id: dict[str, Path] = {}
-    if img_reqs:
+    if img_reqs and OpenImageService is not None:
+        # If batch has full direct Chinese infographics and model=='auto', prefer Qwen-Image-2.1 family
+        eff_model = "qwen-image-2.1" if (model == "auto" and has_direct) else model
         svc = OpenImageService()
-        raw_out = out_dir / "_colab_open_image"
-        res = svc.generate(img_reqs, models=[model], out_dir=raw_out, backend=backend, gpu_override=gpu)
-        open_run_meta = {
-            "job_id": res.job_result.job_id,
-            "allocated_gpu": res.job_result.allocated_gpu,
-            "duration_sec": res.job_result.duration_sec,
-            "hardware": res.manifest.get("hardware"),
-        }
-        for row in res.manifest.get("outputs", []):
-            generated_by_id[row["id"]] = raw_out / row["image_rel_path"]
+        # Proxy-safe sub-batching (<=20 images per Colab session pass) avoiding 60m tunnel expiry
+        step_sz = max(1, int(chunk_size))
+        for c_idx in range(0, len(img_reqs), step_sz):
+            sub_reqs = img_reqs[c_idx : c_idx + step_sz]
+            raw_out = out_dir / f"_colab_open_image_part{c_idx // step_sz + 1}"
+            res = svc.generate(sub_reqs, models=[eff_model], out_dir=raw_out, backend=backend, gpu_override=gpu)
+            open_run_meta.append(
+                {
+                    "job_id": res.job_result.job_id,
+                    "allocated_gpu": res.job_result.allocated_gpu,
+                    "duration_sec": res.job_result.duration_sec,
+                    "hardware": res.manifest.get("hardware"),
+                    "count": len(sub_reqs),
+                }
+            )
+            for row in res.manifest.get("outputs", []):
+                generated_by_id[row["id"]] = raw_out / row["image_rel_path"]
 
     results: list[dict[str, Any]] = []
     for sp, compiled in plan:
         sid = compiled["id"]
+        if compiled["mode"] == "anim-loop":
+            target_gif = out_dir / (sp.get("out_name") or f"{sid}.gif")
+            rep = render_anim_micro_loop(sp, target_gif)
+            rep["mode"] = "anim-loop"
+            results.append(rep)
+            continue
+
         target_png = out_dir / (sp.get("out_name") or f"{sid}.png")
         if compiled["mode"] == "qwen-direct":
             src_img = generated_by_id.get(f"{sid}__direct")
             if not src_img or not src_img.exists():
                 raise RuntimeError(f"Missing Colab open-image output for {sid}")
             shutil.copy2(src_img, target_png)
-            results.append({"id": sid, "archetype": compiled["archetype"], "mode": "qwen-direct", "model": model, "output": str(target_png), "problems": []})
+            qa = run_visual_qa(target_png)
+            results.append(
+                {
+                    "id": sid,
+                    "archetype": compiled["archetype"],
+                    "mode": "qwen-direct",
+                    "model": model,
+                    "output": str(target_png),
+                    "problems": qa.get("issues", []),
+                    "qa": qa,
+                }
+            )
         else:
             rgba_src = generated_by_id.get(f"{sid}__rgba")
             rgba_local = None
@@ -1098,9 +1238,10 @@ def run_colab_batch(manifest_path: Path, out_dir: Path, *, gpu: str | None = Non
             rep = render_spec_to_png(sp, target_png, rgba_path=rgba_local)
             rep["mode"] = compiled["mode"]
             rep["model"] = model if rgba_local else "deterministic"
+            rep["qa"] = run_visual_qa(target_png)
             results.append(rep)
 
-    summary = {"open_image_job": open_run_meta, "items": results}
+    summary = {"open_image_jobs": open_run_meta, "items": results}
     (out_dir / "infographic_report.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     return summary
 
@@ -1109,25 +1250,35 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    c_cls = sub.add_parser("classify")
+    c_cls = sub.add_parser("classify", help="Classify visual-spec.json into one of 18 archetypes + recommended mode")
     c_cls.add_argument("--spec", type=Path, required=True)
 
-    c_pr = sub.add_parser("prompt")
+    c_pr = sub.add_parser("prompt", help="Compile zero-hallucination Structured Zone Design Brief for Qwen-Image-2.1")
     c_pr.add_argument("--spec", type=Path, required=True)
     c_pr.add_argument("--plain", action="store_true")
 
-    c_rn = sub.add_parser("render")
+    c_rn = sub.add_parser("render", help="Render @2x Retina PNG (or .gif) with optional RGBA emblem + DOM QA")
     c_rn.add_argument("--spec", type=Path, required=True)
     c_rn.add_argument("--out", type=Path, required=True)
     c_rn.add_argument("--rgba", type=Path, default=None)
     c_rn.add_argument("--scale", type=float, default=2.0)
 
-    c_cb = sub.add_parser("colab-batch")
+    c_an = sub.add_parser("anim", help="Render 4-6s looping pedagogical GIF + 2x2 timestamped filmstrip")
+    c_an.add_argument("--spec", type=Path, required=True)
+    c_an.add_argument("--out", type=Path, required=True)
+
+    c_qa = sub.add_parser("qa", help="Run Tier-1 deterministic contrast, border-clipping, clutter & motion QA")
+    c_qa.add_argument("--image", type=Path, required=True)
+    c_qa.add_argument("--expect-animated", action="store_true")
+    c_qa.add_argument("--filmstrip", type=Path, default=None)
+
+    c_cb = sub.add_parser("colab-batch", help="Batch-generate on Colab GPU (Qwen-Image-2.1 / Z-Image RGBA) + composite @2x + QA")
     c_cb.add_argument("--manifest", type=Path, required=True)
     c_cb.add_argument("--out-dir", type=Path, required=True)
     c_cb.add_argument("--gpu", type=str, default=None)
-    c_cb.add_argument("--model", type=str, default="auto", help="auto (Qwen-Image-2.1 on L4/A100, Z-Image-Turbo on T4), qwen-image-2.1, qwen-image-2.1-turbo, or z-image-turbo")
+    c_cb.add_argument("--model", type=str, default="auto", help="auto, qwen-image-2.1, qwen-image-2.1-turbo, or z-image-turbo (RGBA emblems only)")
     c_cb.add_argument("--backend", type=str, default="colab", choices=("colab", "local"))
+    c_cb.add_argument("--chunk-size", type=int, default=20)
 
     args = ap.parse_args()
     if args.cmd == "classify":
@@ -1142,10 +1293,20 @@ def main() -> int:
     if args.cmd == "render":
         spec = json.loads(args.spec.read_text(encoding="utf-8"))
         rep = render_spec_to_png(spec, args.out, rgba_path=args.rgba, scale=args.scale)
+        rep["qa"] = run_visual_qa(args.out, expect_animated=(args.out.suffix.lower() == ".gif"))
         print(json.dumps(rep, ensure_ascii=False, indent=2))
         return 1 if rep["problems"] else 0
+    if args.cmd == "anim":
+        spec = json.loads(args.spec.read_text(encoding="utf-8"))
+        rep = render_anim_micro_loop(spec, args.out)
+        print(json.dumps(rep, ensure_ascii=False, indent=2))
+        return 0 if rep["qa"].get("passed") else 1
+    if args.cmd == "qa":
+        rep = run_visual_qa(args.image, expect_animated=args.expect_animated, filmstrip_out=args.filmstrip)
+        print(json.dumps(rep, ensure_ascii=False, indent=2))
+        return 0 if rep.get("passed") else 1
     if args.cmd == "colab-batch":
-        rep = run_colab_batch(args.manifest, args.out_dir, gpu=args.gpu, model=args.model, backend=args.backend)
+        rep = run_colab_batch(args.manifest, args.out_dir, gpu=args.gpu, model=args.model, backend=args.backend, chunk_size=args.chunk_size)
         print(json.dumps(rep, ensure_ascii=False, indent=2))
         return 0
     return 1

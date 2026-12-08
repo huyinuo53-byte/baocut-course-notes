@@ -7,12 +7,24 @@ import infographic_studio as st
 
 
 class InfographicStudioTest(unittest.TestCase):
-    def test_classify_all_six_archetypes(self):
+    def test_classify_all_eighteen_archetypes(self):
         self.assertEqual(st.classify_spec({"lanes": [{"name": "在线"}]})["archetype"], "dual-loop-arch")
         self.assertEqual(st.classify_spec({"clusters": [{"name": "Sandbox"}]})["archetype"], "infra-schematic")
         self.assertEqual(st.classify_spec({"panels": [{"title": "排行榜"}]})["archetype"], "bento-dashboard")
         self.assertEqual(st.classify_spec({"charts": [{"title": "Scaling"}]})["archetype"], "quant-small-multiples")
         self.assertEqual(st.classify_spec({"concepts": [{"title": "幂律"}]})["archetype"], "math-intuition-grid")
+        self.assertEqual(st.classify_spec({"tensors": [{"name": "Q", "shape": "[B,H,T,D]"}]})["archetype"], "tensor-shape-flow")
+        self.assertEqual(st.classify_spec({"equation_lhs": "Attn", "terms": [{"symbol": "Q"}]})["archetype"], "color-equation-anatomy")
+        self.assertEqual(st.classify_spec({"actors": ["A", "B"], "events": [{"from": "A", "to": "B"}]})["archetype"], "sequence-causality-timeline")
+        self.assertEqual(st.classify_spec({"tokens": ["a", "b"], "matrix": [[1.0, "-inf"], [0.5, 0.5]]})["archetype"], "circuit-attribution-matrix")
+        self.assertEqual(st.classify_spec({"stages": [{"name": "SFT"}]})["archetype"], "training-recipe-pipeline")
+        self.assertEqual(st.classify_spec({"ridge_label": "295 FLOPs/B"})["archetype"], "hardware-roofline-sharding")
+        self.assertEqual(st.classify_spec({"points": [{"name": "M1", "x": 10, "y": 90, "pareto": True}]})["archetype"], "tradeoff-pareto-frontier")
+        self.assertEqual(st.classify_spec({"comic_panels": [{"title": "P1"}]})["archetype"], "concept-comic")
+        self.assertEqual(st.classify_spec({"mappings": [{"source": "A", "target": "B"}]})["archetype"], "structural-analogy")
+        self.assertEqual(st.classify_spec({"gnomon_n": 5})["archetype"], "visual-proof-step")
+        self.assertEqual(st.classify_spec({"misconception": {"title": "Trap"}})["archetype"], "refutation-boundary")
+        self.assertEqual(st.classify_spec({"frames": [{"phase": "S1", "items": ["a", "b"]}]})["mode"], "anim-loop")
         res = st.classify_spec({"title": "工程心法", "labels": ["工程心法", "先做评测"]})
         self.assertEqual(res, {"archetype": "editorial-story", "mode": "qwen-direct"})
 
@@ -28,10 +40,9 @@ class InfographicStudioTest(unittest.TestCase):
         self.assertIn("命中前缀缓存", compiled["direct_prompt"])
         self.assertEqual(compiled["aspect_ratio"], "16:9")
 
-    def test_render_all_six_archetypes_cleanly(self):
+    def test_render_static_and_animated_archetypes_with_visual_qa(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            # Create a tiny valid RGBA PNG emblem
             rgba = root / "emblem.png"
             rgba.write_bytes(
                 b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x02\x00\x00\x00\x02\x08\x06\x00\x00\x00r\xb6\r$\x00\x00\x00\x16IDATx\x9cc\xfc\xcf\xc0\xf0\x9f\x81\x81\x81\t\x18\x19\x18\x00`\xac\x05\xff\x9c\xee\x1b8\x00\x00\x00\x00IEND\xaeB`\x82"
@@ -50,48 +61,64 @@ class InfographicStudioTest(unittest.TestCase):
                     "strict_labels": True,
                 },
                 {
-                    "id": "infra",
-                    "archetype": "infra-schematic",
-                    "title": "沙箱隔离架构",
-                    "top_bar": {"title": "入口网关", "meters": [{"pct": 75, "label": "75% 拦截"}]},
-                    "clusters": [{"name": "Sandbox", "modules": [{"title": "权限控制", "blocks": ["A", "B", "X*"]}]}],
-                    "timeline_compare": {"optimized": ["预热", "秒级就绪"], "typical": ["冷启动", "拉镜像"]},
-                    "labels": ["沙箱隔离架构", "入口网关", "Sandbox", "权限控制"],
+                    "id": "tensor",
+                    "archetype": "tensor-shape-flow",
+                    "title": "GQA 张量维度追踪",
+                    "tensors": [
+                        {"name": "Hidden", "shape": "[B, 1, 4096]", "op_next": "W_QKV"},
+                        {"name": "KV Cache", "shape": "[B, 8, T+1, 128]"},
+                    ],
+                    "parallel_branch": {"frozen_title": "冻结主干 W", "frozen_desc": "INT4 量化驻留", "active_title": "LoRA B·A", "active_desc": "r=16 低秩增量"},
+                    "labels": ["GQA 张量维度追踪", "[B, 1, 4096]", "[B, 8, T+1, 128]", "LoRA B·A"],
                     "strict_labels": True,
                 },
                 {
-                    "id": "bento",
-                    "archetype": "bento-dashboard",
-                    "title": "基准得分看板",
-                    "kpis": [{"label": "SWE-bench", "value": "65.4%"}],
-                    "panels": [{"title": "解决率对比", "kind": "hbar", "rows": [{"label": "Agent-A", "num": 65.4, "display": "65.4%", "delta": "+12.1"}]}],
-                    "labels": ["基准得分看板", "SWE-bench", "65.4%", "解决率对比"],
+                    "id": "eq",
+                    "archetype": "color-equation-anatomy",
+                    "title": "缩放点积注意力色彩解剖",
+                    "equation_lhs": "Attn(Q,K,V)",
+                    "terms": [
+                        {"symbol": "QK^T", "op_after": "/", "name": "查询键对齐内积", "intuition": "计算两两相关性"},
+                        {"symbol": "√d_k", "name": "方差缩放因子", "intuition": "防止 Softmax 梯度饱和"},
+                    ],
+                    "labels": ["缩放点积注意力色彩解剖", "QK^T", "√d_k", "方差缩放因子"],
                     "strict_labels": True,
                 },
                 {
-                    "id": "quant",
-                    "archetype": "quant-small-multiples",
-                    "title": "数据缩放曲线",
-                    "charts": [{"title": "轨迹数量影响", "kind": "line", "x_labels": ["1k", "5k", "25k"], "series": [{"name": "解决率", "values": [22.0, 38.5, 49.2], "callout": "49.2%"}]}],
-                    "labels": ["数据缩放曲线", "轨迹数量影响", "49.2%"],
+                    "id": "roofline",
+                    "archetype": "hardware-roofline-sharding",
+                    "title": "H100 Roofline 与张量切分",
+                    "ridge_label": "拐点: 295 FLOPs/B",
+                    "labels": ["H100 Roofline 与张量切分", "拐点: 295 FLOPs/B", "All-Gather 激活聚合"],
                     "strict_labels": True,
                 },
                 {
-                    "id": "math",
-                    "archetype": "math-intuition-grid",
-                    "title": "三类可靠性曲线",
-                    "concepts": [{"title": "pass^k 衰减", "intuition": "每一步都必须成功", "shape": "pass_k", "highlight": "指数级下降", "xticks": ["k=1", "k=5", "k=10"]}],
-                    "synthesis_dag": {"title": "演化关系", "links": [{"from": "单次通过", "via": "连续 k 次", "to": "生产稳健"}]},
-                    "labels": ["三类可靠性曲线", "pass^k 衰减", "每一步都必须成功", "生产稳健"],
+                    "id": "analogy",
+                    "archetype": "structural-analogy",
+                    "title": "海关检疫类比双 LLM 隔离",
+                    "source_domain": "海关隔离检疫通道",
+                    "target_domain": "CaMeL P-LLM / Q-LLM",
+                    "mappings": [{"source": "无印章分拣员", "target": "无工具权限 Q-LLM", "relation": "职责同构 ⇔"}],
+                    "breakdown_limit": "纸质包裹不会改写分拣员规则，但不可信文本仍可操控枚举值。",
+                    "labels": ["海关检疫类比双 LLM 隔离", "海关隔离检疫通道", "无工具权限 Q-LLM"],
                     "strict_labels": True,
                 },
                 {
-                    "id": "story",
-                    "archetype": "editorial-story",
-                    "title": "快速原型法则",
-                    "zones": [{"heading": "一天搭原型", "visual": "先跑通最小闭环", "points": ["暴露真实瓶颈"]}],
-                    "bottom_banner": "速度来自端到端试错，而非长篇文档",
-                    "labels": ["快速原型法则", "一天搭原型", "暴露真实瓶颈"],
+                    "id": "proof",
+                    "archetype": "visual-proof-step",
+                    "title": "奇数求和等于平方数无字证明",
+                    "gnomon_n": 5,
+                    "steps": [{"state": "第 5 层 L 型磬折形", "note": "新增 9 个单位方格", "delta": "+9 => 5²=25"}],
+                    "labels": ["奇数求和等于平方数无字证明", "5² = 25", "+9 => 5²=25"],
+                    "strict_labels": True,
+                },
+                {
+                    "id": "refute",
+                    "archetype": "refutation-boundary",
+                    "title": "KV Cache 常见误区纠偏",
+                    "misconception": {"title": "误以为缓存了最终输出词", "claim": "相同问题直接查表返回", "points": ["混淆了精确缓存与注意力状态"]},
+                    "true_mechanism": {"title": "缓存各层历史 Key/Value 张量", "claim": "避免历史前缀重复投影", "points": ["每步解码访存维持线性"]},
+                    "labels": ["KV Cache 常见误区纠偏", "缓存各层历史 Key/Value 张量"],
                     "strict_labels": True,
                 },
             ]
@@ -99,7 +126,25 @@ class InfographicStudioTest(unittest.TestCase):
                 out_png = root / f"{sp['id']}.png"
                 rep = st.render_spec_to_png(sp, out_png, rgba_path=rgba)
                 self.assertEqual(rep["problems"], [], f"Failed on {sp['id']}: {rep}")
-                self.assertTrue(out_png.exists() and out_png.stat().st_size > 5000)
+                qa = st.run_visual_qa(out_png)
+                self.assertTrue(qa["passed"], f"Visual QA failed on {sp['id']}: {qa}")
+
+            # Test animated 4-6s micro-loop + 2x2 filmstrip + motion QA
+            anim_out = root / "bpe_loop.gif"
+            anim_rep = st.render_anim_micro_loop(
+                {
+                    "id": "bpe",
+                    "title": "BPE 子词合并追踪微动图",
+                    "frames": [
+                        {"phase": "Step 1", "focus": "高频相邻对定位", "items": ["l", "o", "w"], "active": [0, 1], "note": "聚光灯锁定 (l, o)"},
+                        {"phase": "Step 2", "focus": "合并与终态驻留", "items": ["lo", "w"], "active": [0], "note": "词表更新完成"},
+                    ],
+                },
+                anim_out,
+            )
+            self.assertTrue(anim_out.exists() and anim_out.stat().st_size > 10000)
+            self.assertTrue(anim_rep["qa"]["passed"], f"Anim QA failed: {anim_rep}")
+            self.assertTrue(Path(anim_rep["filmstrip"]).exists())
 
 
 if __name__ == "__main__":

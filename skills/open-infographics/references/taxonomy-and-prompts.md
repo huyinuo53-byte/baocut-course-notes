@@ -1,93 +1,79 @@
-# 六大图解范式设计规范与开源模型提示词工程
+# 18 大验证图解范式 JSON 数据结构与开源提示词规范（v2）
 
-本文档定义 `open-infographics` 六大图解范式的视觉规范、`visual-spec.json` 数据结构以及针对 `Qwen/Qwen-Image-2.1` 的结构化分区提示词编译准则。
-
----
-
-## 一、开源生图提示词三大铁律（防幻觉 · 防乱码）
-
-1. **按“版面设计简报（Structured Zone Brief）”写提示词，不写散文**：
-   `Qwen-Image-2.1` 内置 `Qwen3-VL` 多模态文本编码器，对明确的版面分区（`[顶部标题栏]`、`[上半区：在线执行泳道]`、`[下半区：离线训练闭环]`、`[底部指标条]`）和引号包裹的精确文本（`"共享策略网络"`）响应最佳。
-2. **严禁把未清洗的正文段落直接塞进生图提示词**：
-   过往对照实验（`imagegen-2way`）证明，只要提示词背景说明里夹带散点读数或补充数字，生图模型就会自作主张画出一张错误柱状图。编译器只允许向 `Qwen-Image-2.1` 传入 `visual.labels` 白名单内的文字与数字。
-3. **重定量图表走 `qwen-hybrid`（开源 RGBA 透明插画 + 精确坐标排版）**：
-   凡含 ≥4 组精确小数对比、多条函数曲线或对数坐标轴（`bento-dashboard`、`quant-small-multiples`、`math-intuition-grid`、`infra-schematic`），一律由 `Qwen-Image-2.1` 生成原生 RGBA 透明主题插画/3D 节点图标，再由浏览器 SVG/CSS 精确绘制坐标轴、数据条与文字——兼具开源模型的视觉精致感与 100% 数学精度。
+本文档定义 `open-infographics` v2 全部 **18 类图解与微动图范式** 的 `visual-spec.json` 关键字段、开源模型分工原则与防幻觉提示词护栏。
 
 ---
 
-## 二、各范式配色与排版 DNA
+## 一、开源生图五大实战铁律（源自 `SciEduVisBench-2026` 112 幅实测）
 
-1. **`dual-loop-arch`（论文/Keynote 双闭环系统架构）**
-   - 画布：冰灰蓝渐变科技底（`#EEF3FA` → `#E5ECF7`），外框白边圆角主面板（`#F8FAFE`）。
-   - 节点：圆角卡片（深蓝灰描边 `#647D9E`，浅蓝底 `#DCE6F5`），主标题粗体深墨（`#142238`），副标签灰蓝（`#4A5E78`）；支持并列候选堆叠胶囊（如 `K=4`：`候选 1..4`，高亮选中项 `#2B5B9E` 白字）。
-   - 反馈边：正交折线箭头（`#36557C`），线上附白底胶囊动作标签；底部配 3 列绯红高亮核心指标（`#B93829`）。
-
-2. **`infra-schematic`（系统基础设施与协议调度剖面）**
-   - 画布：极简工程白底（`#FAFAFC`），翠绿语义主色（`#16A34A` / `#15803D`），深灰黑等宽工程字体。
-   - 结构：顶部全局容量监控条 → 左右双虚线集群/安全域框（`Cluster A` / `Cluster B` 或 `Untrusted Zone` / `Sandbox Kernel`）→ 翠绿圆徽编号 `①..⑥` → `[A][B][C][X]` 块级序列与 `HBM / RAM / SSD` 分级进度条 → 底部 `Optimized` vs `Typical` 时间轴。
-
-3. **`bento-dashboard`（专业投研级 Bento 多维数据看板）**
-   - 画布：浅冷灰编辑底（`#F4F5F7`），纯白圆角 Bento 卡片（`#FFFFFF`），克制细灰边框（`#E5E7EB`）。
-   - 层次：大号黑体主标题 + 右上数据口径角标 → 顶部 4–6 张大数字 KPI 卡 → 双栏编号面板（`01`、`02`…，蓝色编号角标 `#2563EB`）混排横向条形图（附右对齐精确数值与红绿涨跌列）、100% 堆叠份额条、紧凑排名表 → 底部完整口径说明。
-
-4. **`quant-small-multiples`（机构级多面板趋势与缩放曲线）**
-   - 画布：纯白投研底（`#FFFFFF`），2×2 或 2×3 对齐子图网格。
-   - 配色：海军蓝（`#17283E`）、暗金（`#B28D42`）、绯红（`#A83232`）三色体系；浅灰水平网格线 + 虚线基准线（`baseline`）+ 浅粉/浅金事件阴影窗（`shade`）；**曲线末端直接标粗体数值与变动率**，减少视线来回跳动。
-
-5. **`math-intuition-grid`（Tufte 数理直觉小多图 + 演化关系图）**
-   - 画布：纯白底（`#FFFFFF`），高墨水数据比（无多余边框与阴影）。
-   - 面板：每个概念含“黑体序号标题 + **绯红一句话直觉**（`#C81E3A`）+ 浅灰现实实例 + 黑色主曲线/柱图 + 半透明绯红阴影区与箭头批注”；最后一格用圆角方框与有向箭头画出各概念之间的生成/极限演化关系。
-
-6. **`editorial-story`（工程心法叙事与课程全景图）**
-   - 画布：暖米白编辑底（`#FAF7F0`），深墨绿（`#1F4738`）、陶土红（`#B6533F`）、靛蓝（`#2F5D7C`）三色分区卡片，配简洁现代扁平矢量插画与底部金句收束横幅。
+1. **认知复杂度决定引擎路由（拒绝「优雅幻觉」）**：
+   - 凡含矩阵维度、公式对应、双对数坐标、排行榜数字、离散几何方格守恒（如 $1+3+5+7+9=5^2$）等 `D2/D3` 任务，**一律走 `mode: "qwen-hybrid"`**（开源模型画无字 4 通道透明徽章 + 浏览器 `@2x` 精确矢量排字）。
+   - 仅在 `D1` 空间隐喻、4 格漫画或定性全景故事且 `labels <= 12` 条短语时，才使用 `mode: "qwen-direct"`（由 `Qwen/Qwen-Image-2.1` 直出）。
+2. **结构化分区设计简报（Structured Zone Brief），绝不传散文段落**：
+   - `open-infographics prompt` 只把 `labels` 白名单中的词条按 `[Header Band]`、`[Zone 1..N]`、`[Allowed Text List]` 喂给 `Qwen-Image-2.1`，彻底杜绝正文中散落数字引发模型乱画伪柱状图。
+3. **6B `Z-Image-Turbo` 只做无字 RGBA 插画，绝不直出中文图**：
+   - 实测 6B 模型在密集汉字笔画上会出现粘连畸变（`D3` 得分 80.0 vs `Qwen-Image-2.1` 95.4）；`Z-Image-Turbo` 仅在 `qwen-hybrid` 中承担 ~2.5s/张的极速无字透明主题徽章生成。
+4. **结构类比图必须写明 `breakdown_limit`（类比失效边界）**：
+   - 遵循 Gentner 结构映射理论 4 分满分锚点，防止学习者把生活源域的表面物理属性错误外推到计算机底层。
+5. **循环微动图（`anim-micro-loop`）遵守抗瞬逝与字体安全规范**：
+   - 固定空间锚点、变换前聚光灯高亮、末帧静止驻留 `≥ 1.0s`；仅用标准中英文与 ASCII 数学写法（如 `O(N^2)`、`x_i`），避免冷门 Unicode 上下标产生 `☒` 缺字块。
 
 ---
 
-## 三、`visual-spec.json` 最小示例
+## 二、通用顶层字段（所有范式共享）
 
 ```json
 {
   "id": "s03",
-  "archetype": "dual-loop-arch",
+  "archetype": "tensor-shape-flow",
   "mode": "qwen-hybrid",
-  "kicker": "03 / DATA FLYWHEEL ARCHITECTURE",
-  "title": "Agent 数据飞轮：线上轨迹采集与离线执行过滤双闭环",
-  "subtitle": "把真实生产交互转化为经过可验证测试筛选的高信噪比训练轨迹",
-  "rgba_prompt": "Clean isometric 3D minimal tech icon of a glowing cobalt-blue robotic gear and verification shield, crisp vector style, no text",
-  "lanes": [
-    {
-      "name": "在线服务闭环",
-      "nodes": [
-        {"title": "用户任务请求", "sub": "真实环境上下文"},
-        {"title": "Agent 策略执行", "sub": "多步工具调用"},
-        {"title": "K 候选轨迹采样", "stack": ["轨迹 1 ★", "轨迹 2", "轨迹 3"]},
-        {"title": "沙箱护栏放行", "sub": "线上显式/隐式反馈"}
-      ]
-    },
-    {
-      "name": "离线数据精炼",
-      "nodes": [
-        {"title": "全量轨迹日志", "sub": "原始状态与观察"},
-        {"title": "可执行单测过滤", "sub": "剔除伪成功与幻觉"},
-        {"title": "困难失败聚类", "sub": "构造针对性微基准"},
-        {"title": "策略微调更新", "sub": "SFT / RLVR 迭代"}
-      ]
-    }
-  ],
-  "feedback_edges": [
-    {"from": "沙箱护栏放行", "to": "全量轨迹日志", "label": "异步落盘"},
-    {"from": "策略微调更新", "to": "Agent 策略执行", "label": "权重热更新"}
-  ],
-  "kpis": [
-    {"value": "3 类核心信号", "label": "轨迹 · 示范 · 反馈"},
-    {"value": "100% 可执行验证", "label": "单测门禁剔除噪声"},
-    {"value": "闭环持续演进", "label": "生产长尾反哺评测集"}
-  ],
-  "labels": [
-    "Agent 数据飞轮", "在线服务闭环", "离线数据精炼",
-    "用户任务请求", "Agent 策略执行", "K 候选轨迹采样", "沙箱护栏放行",
-    "全量轨迹日志", "可执行单测过滤", "困难失败聚类", "策略微调更新",
-    "3 类核心信号", "100% 可执行验证", "闭环持续演进"
-  ]
+  "kicker": "03 / TENSOR & KV-CACHE FLOW",
+  "title": "GQA 分组查询注意力与 KV-Cache 增量解码维度流",
+  "subtitle": "通过 8 组键值头广播至 32 个查询头，将推理显存带宽开销压缩 4 倍",
+  "rgba_prompt": "Clean isometric 3D minimal icon of stacked cobalt-blue and emerald tensor cubes, studio lighting, zero text",
+  "footer": "依据：第 3 节讲义 p.18 · 单步解码复杂度从 O(T) 访存压缩至每层 1/4 KV 容量",
+  "labels": ["GQA 分组查询注意力", "[B, 1, 4096]", "[B, 32, 1, 128]", "[B, 8, T+1, 128]"]
 }
 ```
+
+---
+
+## 三、18 大范式专属载荷字段速查
+
+### 1–6. 基础六大工程与定量范式
+- **`dual-loop-arch`**：`lanes: [{"name": "在线执行", "nodes": [{"title": "...", "sub": "...", "stack": ["候选1★", "候选2"]}]}]`, `feedback_edges: [{"label": "异步落盘"}]`, `kpis: [{"value": "100%", "label": "单测过滤"}]`
+- **`infra-schematic`**：`top_bar: {"title": "...", "meters": [{"pct": 80, "label": "..."}]}`, `clusters: [{"name": "Sandbox", "modules": [{"title": "...", "blocks": ["A","B","X*"], "tiers": [{"name":"HBM","pct":85}]}]}]`, `timeline_compare: {"optimized": [...], "typical": [...]}`
+- **`bento-dashboard`**：`kpis: [{"label": "...", "value": "65.4%"}]`, `panels: [{"title": "...", "kind": "hbar|stacked|table", "rows": [{"label": "...", "num": 65.4, "display": "65.4%", "delta": "+12.1"}]}]`
+- **`quant-small-multiples`**：`charts: [{"title": "...", "kind": "line|bar", "x_labels": ["1k","5k","25k"], "baseline": {"value": 20, "label": "基线"}, "series": [{"name": "...", "values": [22, 38, 49], "callout": "49%"}]}]`
+- **`math-intuition-grid`**：`concepts: [{"title": "...", "intuition": "绯红一句话直觉", "example": "现实案例", "shape": "power|normal|pass_k|step"}]`, `synthesis_dag: {"title": "演化连接", "links": [{"from": "A", "via": "条件", "to": "B"}]}`
+- **`editorial-story`**：`zones: [{"heading": "...", "visual": "...", "points": ["..."]}]`, `bottom_banner: "一句话核心心法收束"`
+
+### 7–13. 新增七大硬核论文与科普 YouTuber 范式
+- **`tensor-shape-flow`**（Alammar / Karpathy）：
+  `tensors: [{"name": "Hidden", "shape": "[B, 1, 4096]", "op_next": "W_QKV 投影", "note": "当前解码 Token"}]`, 可选 `parallel_branch: {"frozen_title": "冻结主干 W", "frozen_desc": "...", "active_title": "LoRA 低秩 B·A", "active_desc": "..."}`
+- **`color-equation-anatomy`**（3Blue1Brown / Welch Labs）：
+  `equation_lhs: "Attention(Q,K,V)"`, `terms: [{"symbol": "softmax(QK^T / √d_k)", "op_after": "·", "name": "缩放点积寻址权重", "intuition": "抑制高维点积方差爆炸", "geometry": "T × T 下三角概率单纯形"}]`
+- **`sequence-causality-timeline`**（ByteByteGo /《DDIA》）：
+  `actors: ["Client", "Old Leader", "Storage (Fencing=2)"]`, `events: [{"from": "Old Leader", "to": "Storage (Fencing=2)", "label": "携带过期 Token=1 写入", "detail": "触发脑裂防护拦截", "status": "blocked|ok|async"}]`
+- **`circuit-attribution-matrix`**（Distill / Anthropic Circuits）：
+  `tokens: ["[BOS]", "The", "animal", "it"]`, `matrix: [[1.0, "-inf", "-inf", "-inf"], [0.3, 0.7, "-inf", "-inf"], ...]`, `attribution_edges: [{"from": "it (Query)", "to": "animal (Key)", "weight": "0.78", "role": "指代消解 OV 搬运回路"}]`
+- **`training-recipe-pipeline`**（Raschka / DeepSeek-R1）：
+  `stages: [{"name": "Cold-Start SFT", "desc": "数千条长思维链格式预热", "signals": ["可读格式", "语言一致性"]}]`, 可选 `bypass_branch: {"name": "R1-Zero 纯 RL 支路", "desc": "跳过 SFT 直接从 Base 做 GRPO 涌现自反思", "tag": "Zero-SFT"}`
+- **`hardware-roofline-sharding`**（GDM *Scaling Book*）：
+  `ridge_label: "拐点: 295 FLOPs/B"`, `peak_label: "峰值: 989 TFLOPs/s"`, `bandwidth_label: "HBM: 3.35 TB/s"`, `ops: [{"name": "Decode Attn", "zone": "memory", "x": 140, "y": 155}]`, `sharding_steps: [{"title": "Column-Parallel", "comm": "All-Gather", "desc": "..."}]`
+- **`tradeoff-pareto-frontier`**（多目标 Pareto 包络）：
+  `x_label: "单题成本 ($)", "y_label": "解决率 (%)"`, `points: [{"name": "Open-Hybrid v2", "x": 18, "y": 95, "pareto": true, "metric": "95.3分 / 极低成本"}]`
+
+### 14–18. 新增五大教育类比、几何证明、误区纠偏与微动图范式
+- **`concept-comic`**（Julia Evans *Wizard Zines* 4 格漫画）：
+  `comic_panels: [{"title": "你敲下 git push", "speech": "把代码传到云端文件夹！", "hood": "协商 commit SHA 差集并打包发送 packfile 对象图"}]`（共 4 格）
+- **`structural-analogy`**（*Kurzgesagt* / Gentner 同构类比）：
+  `source_domain: "海关隔离检疫通道"`, `target_domain: "CaMeL 双 LLM 权限隔离"`, `mappings: [{"source": "无权签章的分拣员", "source_role": "只提炼包裹清单", "relation": "职责同构 ⇔", "target": "隔离 Q-LLM", "target_role": "解析不可信网页但不持工具令牌"}]`, **`breakdown_limit`**: `"现实包裹不会通过文字改写分拣员大脑，而 Q-LLM 仍可能输出诱导枚举值，故必须配合类型化数据流策略门。"`
+- **`visual-proof-step`**（*Brilliant* 无字证明 & Sweller 分步 `Δ`）：
+  可选 `gnomon_n: 5, identity: "1 + 3 + 5 + 7 + 9 = 5² = 25"`；或/及 `steps: [{"state": "L = (w·x - y)^2", "note": "前向残差平方", "delta": "∂L/∂w = 2(w·x - y)·x"}]`
+- **`refutation-boundary`**（误区纠偏或 Frayer 四象限边界卡）：
+  - 双栏纠偏模式：`misconception: {"title": "...", "claim": "...", "points": [...]}`, `true_mechanism: {"title": "...", "claim": "...", "points": [...]}`
+  - 四象限边界模式：`frayer: {"definition": [...], "characteristics": [...], "examples": [...], "non_examples": ["贴近阈值的易混近似反例..."]}`
+- **`anim-micro-loop`**（4–6s 循环微动图）：
+  - 离散步进模式：`frames: [{"phase": "Step 1", "focus": "统计最高频相邻对", "items": ["l","o","w","e","r"], "active": [0,1], "note": "(l,o) 频次最高，点亮合并前聚光灯"}]`
+  - 连续分布模式：`frames: [{"phase": "T = 0.3 低温尖锐化", "focus": "Winner-Take-All", "bars": [{"label": "Token A", "prob": 0.84}, {"label": "Token B", "prob": 0.10}], "active": [0], "note": "概率质量总和恒等于 100%"}]`
