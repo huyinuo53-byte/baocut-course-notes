@@ -3,8 +3,8 @@
 
   plain_check.py A/notes.json B/notes.json [--json metrics.json]
 
-B may only change how things are said: `summary`, and per section `takeaway`, `paragraphs`,
-`examples`, `editor_notes`. Everything else (sections, timing, flow, frames, visual refs,
+B may only change how things are said: `summary`/`summary_terms`, and per section `takeaway`, `paragraphs`,
+`examples`, `editor_notes`, `terms` (bold spans; each must appear verbatim in B's text, as the renderer requires). Everything else (sections, timing, flow, frames, visual refs,
 supplements, self-test) must equal A, and each rewritten list keeps A's length and order so
 item i of B says what item i of A said.
 
@@ -25,7 +25,7 @@ import re
 import sys
 from pathlib import Path
 
-REWRITABLE = ('takeaway', 'paragraphs', 'examples', 'editor_notes')
+REWRITABLE = ('takeaway', 'paragraphs', 'examples', 'editor_notes', 'terms')
 LISTS = ('paragraphs', 'examples', 'editor_notes')
 NUM = re.compile(r'(?<![A-Za-z])\d+(?:[.,]\d+)*(?:\s?%)?')
 LATIN = re.compile(r'[A-Za-z][A-Za-z0-9]*(?:[-.][A-Za-z0-9]+)*')
@@ -52,12 +52,12 @@ def latin_terms(text):
     return {t.lower() for t in LATIN.findall(text) if len(t) > 1 and t.lower() not in STOP_LATIN}
 
 
-def flat(item):
+def flat(item, caveat=True):
     """All text of an item, including caveat, as one string (same keys course_notes.text_of accepts)."""
     if isinstance(item, str):
         return item
     if isinstance(item, dict):
-        parts = [item.get(k, '') for k in ('lead', 'text', 'setup', 'scene', 'lesson', 'caveat')]
+        parts = [item.get(k, '') for k in ('lead', 'text', 'setup', 'scene', 'lesson') + (('caveat',) if caveat else ())]
         return ' '.join([p for p in parts if p] + list(item.get('items', [])))
     return ''
 
@@ -84,10 +84,14 @@ def is_structured(item):
 
 def check(a, b):
     errors, warn = [], []
+    summary_text = ' '.join(flat(x) for x in b.get('summary', []))
+    lost = [t for t in b.get('summary_terms', []) if t not in summary_text]
+    if lost:
+        errors.append(f'summary_terms not found verbatim in B summary: {lost}')
     if a.keys() - {'summary'} != b.keys() - {'summary'}:
         errors.append(f'top-level keys differ: {sorted(a.keys() ^ b.keys())}')
     for k in a:
-        if k not in ('sections', 'summary') and a.get(k) != b.get(k):
+        if k not in ('sections', 'summary', 'summary_terms') and a.get(k) != b.get(k):
             errors.append(f'top-level field {k!r} changed (only prose may change)')
     sa, sb = a.get('sections', []), b.get('sections', [])
     if len(sa) != len(sb):
@@ -98,6 +102,10 @@ def check(a, b):
         for k in set(x) | set(y):
             if k not in REWRITABLE and x.get(k) != y.get(k):
                 errors.append(f's{i}: field {k!r} changed (only prose may change)')
+        shown = ' '.join(flat(t, caveat=False) for k in LISTS for t in y.get(k, []))
+        lost = [t for t in y.get('terms', []) if t not in shown]
+        if lost:
+            errors.append(f's{i}: bold terms not found verbatim in B paragraphs/examples/editor_notes: {lost} (rewrite `terms` from B wording)')
         lat_a = latin_terms(' '.join(flat(t) for k in LISTS for t in x.get(k, [])) + ' ' + x.get('takeaway', ''))
         lat_b = latin_terms(' '.join(flat(t) for k in LISTS for t in y.get(k, [])) + ' ' + y.get('takeaway', ''))
         if lat_a - lat_b:

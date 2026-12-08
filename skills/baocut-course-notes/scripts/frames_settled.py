@@ -45,6 +45,11 @@ def probe_duration(video):
     return float(out.strip() or 0)
 
 
+def probe_height(video):
+    out = run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=height', '-of', 'csv=p=0', str(video)], text=True).stdout
+    return int(out.strip().splitlines()[0]) if out.strip() else None
+
+
 def scene_pass(video):
     """Return (times, gray frames uint8 [N,H,W]) at FPS. Tries NVDEC first, falls back to CPU decode."""
     base = ['-vf', f'fps={FPS},scale={W}:{H}', '-pix_fmt', 'gray', '-f', 'rawvideo', '-']
@@ -72,7 +77,7 @@ def transitions(frames, thr=0.045, merge=1.5):
 
 def grab(video, t, out=None, size=None):
     """Extract one frame at t (accurate seek). Returns BGR image (1080p unless size)."""
-    vf = ['-vf', f'scale={size[0]}:{size[1]}'] if size else ['-vf', 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2']
+    vf = ['-vf', f'scale={size[0]}:{size[1]}'] if size else []  # native resolution: 1080p sources stay 1080p, 720p are not upscaled
     p = run(['ffmpeg', '-v', 'error', '-ss', f'{max(t, 0):.3f}', '-i', str(video), '-frames:v', '1', *vf, '-f', 'image2pipe', '-vcodec', 'png', '-'])
     if p.returncode or not p.stdout:
         return None
@@ -233,14 +238,20 @@ def pick(video, transcript, out, old_times=(), keep_times=(), max_frames=50, pre
 
     pairs, saved = [], 0
     pair_keep = {seg_of(t) for t in keep_times}
+    unmatched = 0
     for t in old_times:
-        k = seg_of(t)
-        if k is None or k not in settled:
+        # Only compare inside one slide segment: a time in a transition gap would be matched to a neighbouring shot.
+        k = next((k for k, (a, b) in enumerate(segments) if a - 0.3 <= t < b), None)
+        if k is None or k not in settled or settled[k][2]['talking_head']:
+            unmatched += 1
             continue
         old_img = grab(video, t + 0.04)
         if old_img is None:
             continue
         so = score(old_img)
+        if so['talking_head']:
+            unmatched += 1
+            continue
         nt, nimg, sn = settled[k]
         row = {'old_time': round(t, 2), 'new_time': round(nt, 2), 'segment': [round(x, 2) for x in segments[k]], 'old': so, 'new': sn,
                'old_hash_dist': ham(phash(old_img), phash(nimg))}
@@ -263,7 +274,7 @@ def pick(video, transcript, out, old_times=(), keep_times=(), max_frames=50, pre
         'kept': len(kept), 'kept_deictic': sum(p['kind'] == 'deictic' for p in kept), 'kept_forced': sum(p['forced'] for p in kept),
         'new_lap_mean': mean(p['score']['lap'] for p in kept), 'new_edges_mean': mean(p['score']['edges'] for p in kept),
         'new_blurry_share': mean(p['score']['lap'] < blur_thr for p in kept),
-        'pairs': len(pairs),
+        'pairs': len(pairs), 'pairs_unmatched': unmatched, 'source_height': int(frames_h) if (frames_h := probe_height(video)) else None,
         'pair_old_lap_mean': mean(r['old']['lap'] for r in pairs), 'pair_new_lap_mean': mean(r['new']['lap'] for r in pairs),
         'pair_old_edges_mean': mean(r['old']['edges'] for r in pairs), 'pair_new_edges_mean': mean(r['new']['edges'] for r in pairs),
         'pair_old_blurry_share': mean(r['old']['lap'] < blur_thr for r in pairs), 'pair_new_blurry_share': mean(r['new']['lap'] < blur_thr for r in pairs),
