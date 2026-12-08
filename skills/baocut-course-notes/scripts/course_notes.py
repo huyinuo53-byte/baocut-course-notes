@@ -294,7 +294,7 @@ def build(args, problems):
         detail = f' (unassigned: {", ".join(missing[:8])}{"…" if len(missing) > 8 else ""})' if missing else ''
         problems.append(('sections[].source_ids', ValueError('Evidence coverage missing or both used and omitted' + detail)))
     if note.get('summary'):
-        body = ''.join('<p>' + (problems.attempt(f'summary[{j}]', esc, p) or '') + '</p>' for j, p in enumerate(note['summary']))
+        body = ''.join('<p>' + (problems.attempt(f'summary[{j}]', lambda: esc(text_of(p))) or '') + '</p>' for j, p in enumerate(note['summary']))
         parts.insert(0, '<section id="summary"><h2>先读摘要</h2>' + body + '</section>')
         toc.insert(0, '<a href="#summary">摘要</a>')
     if note.get('self_test'):
