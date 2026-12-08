@@ -363,8 +363,8 @@
     },
     {
       "path": "skills/baocut-course-notes/scripts/figure_layout.py",
-      "bytes": 11348,
-      "sha256": "eb9b1a348129281c6519747d6df73cbeceb140c00ecfa53a16926be2b0db64cf"
+      "bytes": 11479,
+      "sha256": "c78634dc06360f20901767a9ee341f541c11f528f8b4157d5d81bbf9d241fc88"
     },
     {
       "path": "skills/baocut-course-notes/scripts/frames.py",

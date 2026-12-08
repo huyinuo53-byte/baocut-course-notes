@@ -90,7 +90,8 @@ def dedupe(note, run, deck, log):
         log.append({'skip': f'no pdf_page figure cites {deck.name}, so there is no label or url to give a new page figure'})
         return
     ref = next(iter(known.values()))
-    pdir, width = Path(ref['path']).parent, Image.open(Path(run) / ref['path']).width
+    # 2000 px is enough to zoom into a slide; a 4000 px deck page made the CS329Z L09 page 26 MB (L06 before it: 28 MB)
+    pdir, width = Path(ref['path']).parent, min(Image.open(Path(run) / ref['path']).width, 2000)
     for i, s in enumerate(note['sections']):
         j = 0
         while j < len(s.get('frames', [])):
