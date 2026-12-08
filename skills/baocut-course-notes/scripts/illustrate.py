@@ -133,17 +133,103 @@ def draw(args):
         raise ValueError(res.stderr.strip() or 'render failed')
 
 
-def fit(args):
+def _compress_image(src: Path, out: Path, max_side: int) -> int:
     if not shutil.which('ffmpeg'):
         raise ValueError('ffmpeg not found; compress the image another way to under 3 MB')
-    src, out = safe_path(args.input), safe_path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
+    if src.suffix.lower() == '.gif':
+        shutil.copy2(src, out)
+        return out.stat().st_size
     res = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', str(src), '-vf',
-                          f"scale='min({args.max},iw)':'min({args.max},ih)':force_original_aspect_ratio=decrease",
+                          f"scale='min({max_side},iw)':'min({max_side},ih)':force_original_aspect_ratio=decrease",
                           '-q:v', '3', str(out)], capture_output=True, text=True)
     if res.returncode:
         raise ValueError('ffmpeg failed: ' + res.stderr[-300:])
-    print(dump({'output': str(out), 'bytes': out.stat().st_size}))
+    return out.stat().st_size
+
+
+def fit(args):
+    src, out = safe_path(args.input), safe_path(args.out)
+    nbytes = _compress_image(src, out, args.max)
+    print(dump({'output': str(out), 'bytes': nbytes}))
+
+
+def fit_ab(args):
+    """Compress BOTH Open-Hybrid and Open Bilingual DiT outputs from `open-infographics colab-batch --mode dual-ab`
+    and automatically wire `variants` into `notes.json` for in-reading A/B comparison & preference annotation."""
+    notes_p = safe_path(args.notes)
+    run_dir = notes_p.parent.resolve()
+    raw_dir = safe_path(args.raw_dir)
+    out_dir = safe_path(args.out_dir)
+    man_p = raw_dir / 'ab_candidates_manifest.json'
+    if not man_p.exists():
+        raise ValueError(f'Missing {man_p}; run `open-infographics colab-batch --mode dual-ab` first')
+    ab_man = read_json(man_p).get('items') or {}
+    note = read_json(notes_p)
+    wired = []
+
+    def _match_entry(key_candidates):
+        for k in key_candidates:
+            if k in ab_man:
+                return k, ab_man[k]
+        return None, None
+
+    # 1. Course map (optional)
+    _, map_entry = _match_entry(('map', 'course_map', 's00'))
+    if map_entry and isinstance(note.get('map'), dict):
+        v_list = []
+        for cand in map_entry.get('variants') or []:
+            cid = cand['id']
+            src_p = Path(cand['raw_path'])
+            dst_p = out_dir / f'map-{cid}.jpg'
+            _compress_image(src_p, dst_p, args.max)
+            rel = dst_p.resolve().relative_to(run_dir).as_posix()
+            v_list.append({
+                'id': cid,
+                'label': cand.get('label', cid),
+                'path': rel,
+                'model': cand.get('model', ''),
+                'prompt': cand.get('prompt', ''),
+            })
+        if len(v_list) >= 2:
+            note['map']['path'] = v_list[0]['path']
+            note['map']['archetype'] = map_entry.get('archetype', '')
+            if not note['map'].get('labels') and map_entry.get('labels'):
+                note['map']['labels'] = map_entry['labels']
+            note['map']['variants'] = v_list
+            wired.append('map')
+
+    # 2. Section visuals (s1/s01 .. sN)
+    for idx, sec in enumerate(note.get('sections') or [], 1):
+        if not isinstance(sec.get('visual'), dict):
+            continue
+        _, entry = _match_entry((f's{idx}', f's{idx:02d}'))
+        if not entry:
+            continue
+        v_list = []
+        for cand in entry.get('variants') or []:
+            cid = cand['id']
+            src_p = Path(cand['raw_path'])
+            dst_p = out_dir / f's{idx:02d}-{cid}.jpg'
+            _compress_image(src_p, dst_p, args.max)
+            rel = dst_p.resolve().relative_to(run_dir).as_posix()
+            v_list.append({
+                'id': cid,
+                'label': cand.get('label', cid),
+                'path': rel,
+                'model': cand.get('model', ''),
+                'prompt': cand.get('prompt', ''),
+            })
+        if len(v_list) >= 2:
+            sec['visual']['path'] = v_list[0]['path']
+            sec['visual']['archetype'] = entry.get('archetype', '')
+            if not sec['visual'].get('labels') and entry.get('labels'):
+                sec['visual']['labels'] = entry['labels']
+            sec['visual']['variants'] = v_list
+            wired.append(f's{idx:02d}')
+
+    notes_p.write_text(json.dumps(note, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    print(dump({'notes': str(notes_p), 'wired_ab_sections': wired, 'count': len(wired)}))
 
 
 def main():
@@ -154,12 +240,15 @@ def main():
     dr = sub.add_parser('draw'); dr.add_argument('--notes', required=True); dr.add_argument('--ref', required=True)
     dr.add_argument('--src', required=True, help='.infographic (AntV syntax) or .html (freeform page)'); dr.add_argument('--out', required=True)
     st = sub.add_parser('studio', help='render data/architecture adaptive infographic via open-infographics'); st.add_argument('--notes', required=True); st.add_argument('--ref', required=True)
-    st.add_argument('--spec', required=True, help='visual-spec.json matching one of the 6 archetypes'); st.add_argument('--out', required=True); st.add_argument('--rgba', help='optional Colab Qwen-Image-2.1 RGBA emblem PNG')
+    st.add_argument('--spec', required=True, help='visual-spec.json matching one of the 18 archetypes'); st.add_argument('--out', required=True); st.add_argument('--rgba', help='optional Colab RGBA emblem PNG')
     ft = sub.add_parser('fit'); ft.add_argument('--in', dest='input', required=True); ft.add_argument('--out', required=True)
     ft.add_argument('--max', type=int, default=1600, help='longest side in px')
+    fa = sub.add_parser('fit-ab', help='compress dual A/B visuals (Open-Hybrid + Open Bilingual DiT) and wire variants into notes.json')
+    fa.add_argument('--notes', required=True); fa.add_argument('--raw-dir', required=True); fa.add_argument('--out-dir', required=True)
+    fa.add_argument('--max', type=int, default=1536, help='longest side in px')
     args = p.parse_args()
     try:
-        {'prompt': prompt, 'draw': draw, 'studio': studio, 'fit': fit}[args.command](args)
+        {'prompt': prompt, 'draw': draw, 'studio': studio, 'fit': fit, 'fit-ab': fit_ab}[args.command](args)
     except (ValueError, KeyError, IndexError, OSError, subprocess.TimeoutExpired) as exc:
         p.exit(1, 'Error: ' + str(exc) + '\n')
 

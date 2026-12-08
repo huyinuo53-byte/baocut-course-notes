@@ -165,6 +165,34 @@ class LayeredTest(unittest.TestCase):
         self.assertEqual(res['status'], 'failed')
         self.assertTrue(any('Supplements without bold emphasis' in p['error'] for p in res['problems']))
 
+    def test_dual_ab_visual_variants_and_preference_ui(self):
+        import check_html
+        notes = copy.deepcopy(self.notes)
+        vis_dir = self.root / 'visuals'
+        vis_dir.mkdir(exist_ok=True)
+        svg_a = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#eef4fc"/><text x="20" y="90">Open-Hybrid</text></svg>'
+        svg_b = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#faf7f0"/><text x="20" y="90">Open Bilingual DiT</text></svg>'
+        (vis_dir / 's1-hybrid.svg').write_text(svg_a, encoding='utf-8')
+        (vis_dir / 's1-dit.svg').write_text(svg_b, encoding='utf-8')
+        notes['sections'][0]['visual'] = {
+            'path': 'visuals/s1-hybrid.svg',
+            'alt': '双范式架构对比图',
+            'refs': ['p0'],
+            'labels': ['Open-Hybrid', 'Open Bilingual DiT'],
+            'archetype': 'dual-loop-arch',
+            'variants': [
+                {'id': 'open-hybrid', 'label': 'A · Open-Hybrid', 'path': 'visuals/s1-hybrid.svg', 'model': 'RGBA+SVG @2x', 'prompt': 'rgba prompt'},
+                {'id': 'open-bilingual-dit', 'label': 'B · Open Bilingual DiT', 'path': 'visuals/s1-dit.svg', 'model': 'Qwen/Qwen-Image-2.1', 'prompt': 'direct prompt'},
+            ],
+        }
+        page = self.render(notes)
+        self.assertIn('explainer-ab', page)
+        self.assertIn('data-ab-choice="open-hybrid"', page)
+        self.assertIn('data-ab-choice="open-bilingual-dit"', page)
+        self.assertIn('顺手记一句理由或 Prompt 微调建议', page)
+        st = check_html.static_checks(page, self.root)
+        self.assertEqual(st['problems'], [], f"Static HTML check failed: {st}")
+
 
 if __name__ == '__main__':
     unittest.main()

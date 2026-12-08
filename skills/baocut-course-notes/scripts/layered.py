@@ -5,6 +5,7 @@ Validation is structural only; fidelity of takeaways and explainer diagrams is c
 fidelity_eval.py against an independent review.
 """
 import base64
+import json
 from pathlib import Path
 
 from course_notes import Problems, esc, figure_source, safe_path, seconds, stamp, text_of
@@ -14,12 +15,27 @@ ASSETS = Path(__file__).resolve().parents[1] / 'assets'
 REF_LABELS = {'p': '课堂段落', 'e': '课堂案例', 'n': '整理者说明', 'x': '外部资料', 'f': '原帧'}
 
 
-RASTER = {b'\x89PNG\r\n\x1a\n': 'image/png', b'\xff\xd8\xff': 'image/jpeg', b'RIFF': 'image/webp'}
+RASTER = {
+    b'\x89PNG\r\n\x1a\n': 'image/png',
+    b'\xff\xd8\xff': 'image/jpeg',
+    b'RIFF': 'image/webp',
+    b'GIF87a': 'image/gif',
+    b'GIF89a': 'image/gif',
+}
 MAX_RASTER = 3_000_000
+AB_REASON_TAGS = (
+    '结构/数字更准',
+    '中文排版更清晰',
+    '视觉美感/构图更好',
+    '一眼看懂(低认知负担)',
+    '类比/故事感更强',
+    '另一方有错字/幻觉',
+    '版面过挤/留白失衡',
+)
 
 
 def svg_uri(item, run_dir, where):
-    """Data URI for an explainer: a plain SVG, or a generated PNG/JPEG/WebP illustration whose
+    """Data URI for an explainer: a plain SVG, or a generated PNG/JPEG/WebP/GIF illustration whose
     visible text is declared in `labels` so reviewers can check every word drawn into the pixels."""
     if not isinstance(item, dict) or not isinstance(item.get('path'), str) or not isinstance(item.get('alt'), str) or not item['alt'].strip():
         raise ValueError(where + ' visual needs path and alt text')
@@ -86,8 +102,21 @@ def validate(note, run_dir, problems=None):
         elif kind != 'f':
             shown.append(text_of(sections[owner][FIELDS[kind]][index]))
 
+    def check_variants(v_obj, where_lbl):
+        variants = v_obj.get('variants')
+        if variants is None:
+            return
+        if not isinstance(variants, list) or len(variants) < 2:
+            raise ValueError(f'{where_lbl} variants must be a list of at least 2 visual candidates')
+        base_labels = v_obj.get('labels') or ['图解']
+        for k_idx, cand in enumerate(variants):
+            if not isinstance(cand, dict) or not isinstance(cand.get('id'), str) or not cand['id'].strip() or not isinstance(cand.get('path'), str):
+                raise ValueError(f'{where_lbl} variants[{k_idx}] requires id and path')
+            svg_uri({'path': cand['path'], 'alt': cand.get('label') or v_obj.get('alt', 'variant'), 'labels': base_labels}, run_dir, f'{where_lbl} variant {k_idx+1}')
+
     def visual(s, i, tokens):
         svg_uri(s['visual'], run_dir, f'Section {i+1}')
+        check_variants(s['visual'], f'Section {i+1}')
         refs = s['visual'].get('refs')
         if not isinstance(refs, list) or not refs or any(r not in tokens for r in refs):
             raise ValueError(f'Section {i+1} visual refs must list the full-note tokens it is drawn from')
@@ -144,6 +173,7 @@ def validate(note, run_dir, problems=None):
     if note.get('map') is not None:
         before = len(problems)
         problems.attempt('map', svg_uri, note['map'], run_dir, 'Course map')
+        problems.attempt('map.variants', check_variants, note['map'], 'Course map')
         visuals += len(problems) == before
     starts = []
     for j, group in enumerate(note.get('groups', [])):
@@ -236,6 +266,66 @@ def supplement_html(item, index, terms, bridge=None):
             f'<p data-content="x{index}">{emphasize(item["text"], merged_terms)}</p><p class="source-tag">{" · ".join(origin)}</p>')
 
 
+def explainer_html(item, run_dir, where, ref_id, caption_body, aria_prefix):
+    variants = item.get('variants') or []
+    if len(variants) < 2:
+        return (f'<figure class="explainer"><button class="zoom" aria-label="{aria_prefix}"><img src="{svg_uri(item, run_dir, where)}" alt="{esc(item["alt"])}"></button>'
+                f'<figcaption><span class="chip chip-editor">整理者图解</span>{caption_body}</figcaption></figure>')
+
+    base_labels = item.get('labels') or ['图解']
+    cards_html, view_btns, choice_btns, meta_variants = [], [], [], []
+    letters = ('A', 'B', 'C', 'D')
+    view_btns.append('<button type="button" class="ab-vbtn" data-ab-view-btn="split" aria-pressed="true">并排对比</button>')
+    for idx, cand in enumerate(variants[:2]):
+        cid = str(cand['id'])
+        let = letters[idx]
+        lbl = cand.get('label') or f'{let} · {cid}'
+        short_lbl = 'Open-Hybrid' if 'hybrid' in cid else ('Open Bilingual DiT' if 'dit' in cid or 'direct' in cid else cid)
+        uri = svg_uri({'path': cand['path'], 'alt': lbl, 'labels': base_labels}, run_dir, f'{where} {cid}')
+        cards_html.append(
+            f'<div class="ab-pane" data-ab-pane="{esc(cid)}">'
+            f'<div class="ab-pane-hdr"><b>方案 {let} · {esc(short_lbl)}</b><small>{esc(cand.get("model", ""))}</small></div>'
+            f'<button class="zoom" aria-label="{aria_prefix}（{esc(lbl)}）"><img src="{uri}" alt="{esc(item["alt"])} ({esc(lbl)})"></button>'
+            f'</div>'
+        )
+        view_btns.append(f'<button type="button" class="ab-vbtn" data-ab-view-btn="{esc(cid)}" aria-pressed="false">单看 {let}</button>')
+        choice_btns.append(f'<button type="button" class="ab-cbtn" data-ab-choice="{esc(cid)}" aria-pressed="false">选 {let} ({esc(short_lbl)})</button>')
+        meta_variants.append({
+            'id': cid,
+            'label': lbl,
+            'path': cand.get('path', ''),
+            'model': cand.get('model', ''),
+            'prompt': cand.get('prompt', ''),
+        })
+    choice_btns.append('<button type="button" class="ab-cbtn" data-ab-choice="both-good" aria-pressed="false">两者都好</button>')
+    choice_btns.append('<button type="button" class="ab-cbtn" data-ab-choice="both-bad" aria-pressed="false">都需改进</button>')
+    tag_btns = ''.join(
+        f'<button type="button" class="ab-tbtn" data-ab-tag="{esc(tg)}" aria-pressed="false">{esc(tg)}</button>'
+        for tg in AB_REASON_TAGS
+    )
+    meta_json = json.dumps({
+        'ref': ref_id,
+        'archetype': item.get('archetype', ''),
+        'alt': item.get('alt', ''),
+        'labels': item.get('labels', []),
+        'variants': meta_variants,
+    }, ensure_ascii=False).replace('</', '<\\/')
+    arch_chip = f'<span class="ab-arch-tag">{esc(item["archetype"])}</span>' if item.get('archetype') else ''
+    return (
+        f'<figure class="explainer explainer-ab" data-ab-ref="{esc(ref_id)}" data-ab-view="split">'
+        f'<div class="ab-toolbar"><div class="ab-toolbar-left"><span class="chip chip-editor">双范式对比</span>{arch_chip}</div>'
+        f'<div class="ab-view-group" role="group" aria-label="视图切换">{"".join(view_btns)}</div></div>'
+        f'<div class="ab-grid">{"".join(cards_html)}</div>'
+        f'<div class="ab-feedback" aria-label="生图偏好与理由标注">'
+        f'<div class="ab-row"><span class="ab-lbl">阅读顺手选优：</span>{"".join(choice_btns)}<span class="ab-status">未标注</span></div>'
+        f'<div class="ab-row ab-tags-row"><span class="ab-lbl">快捷理由标签：</span>{tag_btns}</div>'
+        f'<div class="ab-row"><input type="text" class="ab-note-inp" aria-label="补充理由或提示词建议" placeholder="顺手记一句理由或 Prompt 微调建议（自动保存在本地，随时可导出微调数据）…"></div>'
+        f'</div>'
+        f'<script type="application/json" class="ab-meta">{meta_json}</script>'
+        f'<figcaption><span class="chip chip-editor">整理者图解</span>{caption_body}</figcaption></figure>'
+    )
+
+
 def render(note, run_dir):
     flows, unplaced, visual_count = validate(note, run_dir)
     sections, supp = note['sections'], supplements(note)
@@ -253,7 +343,7 @@ def render(note, run_dir):
     body = '<section id="map" class="map"><div class="section-heading">一张图看懂本课</div>'
     if note.get('map'):
         m = note['map']
-        body += f'<figure class="explainer"><button class="zoom" aria-label="放大课程地图"><img src="{svg_uri(m, run_dir, "Course map")}" alt="{esc(m["alt"])}"></button><figcaption><span class="chip chip-editor">整理者图解</span>{esc(m.get("caption", "按本课各节关键判断绘制"))}</figcaption></figure>'
+        body += explainer_html(m, run_dir, 'Course map', 'map', esc(m.get('caption', '按本课各节关键判断绘制')), '放大课程地图')
     if note.get('summary'):
         body += '<h2>' + esc(note.get('summary_title', '先把握本课主线')) + '</h2><div class="summary-list">'
         body += ''.join('<p class="summary-item">' + emphasize(text_of(p), note.get('summary_terms', [])) + '</p>' for p in note['summary'])
@@ -267,8 +357,7 @@ def render(note, run_dir):
         if s.get('visual'):
             v = s['visual']
             refs = ' '.join(f'<a class="ref" href="#s{i+1}-{r}"><span class="item-no">{tokens.index(r) + 1}</span>{REF_LABELS[r[0]]}</a>' for r in v['refs'])
-            body += (f'<figure class="explainer"><button class="zoom" aria-label="放大图解：{esc(v["alt"])}"><img src="{svg_uri(v, run_dir, "Section")}" alt="{esc(v["alt"])}"></button>'
-                     f'<figcaption><span class="chip chip-editor">整理者图解</span>依据完整笔记 {refs}</figcaption></figure>')
+            body += explainer_html(v, run_dir, 'Section', f's{i+1}', f'依据完整笔记 {refs}', f'放大图解：{esc(v["alt"])}')
         counts = {}
         for t in tokens:
             counts[t[0]] = counts.get(t[0], 0) + 1

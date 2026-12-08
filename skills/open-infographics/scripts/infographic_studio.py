@@ -95,6 +95,25 @@ def find_chrome() -> str:
     raise RuntimeError("Chrome/Chromium not found; set CHROME=/path/to/chrome")
 
 
+MODE_ALIASES = {
+    "qwen-hybrid": "open-hybrid",
+    "open-hybrid": "open-hybrid",
+    "hybrid": "open-hybrid",
+    "qwen-direct": "open-bilingual-dit",
+    "open-bilingual-dit": "open-bilingual-dit",
+    "bilingual-dit": "open-bilingual-dit",
+    "dual-ab": "dual-ab",
+    "anim-loop": "anim-loop",
+    "local": "local",
+}
+
+
+def normalize_mode(m: str | None) -> str | None:
+    if not m:
+        return None
+    return MODE_ALIASES.get(str(m).strip().lower())
+
+
 def classify_spec(spec: dict[str, Any]) -> dict[str, str]:
     """Deterministically classify content & data structure into one of the 18 validated archetypes."""
     explicit = spec.get("archetype")
@@ -163,14 +182,16 @@ def classify_spec(spec: dict[str, Any]) -> dict[str, str]:
         else:
             arch = "editorial-story"
 
-    mode = spec.get("mode")
+    raw_mode = spec.get("mode")
+    norm = normalize_mode(raw_mode)
     if arch == "anim-micro-loop":
         mode = "anim-loop"
-    elif mode not in ("qwen-direct", "qwen-hybrid", "local"):
-        # Empirical routing from SciEduVisBench-2026:
-        # D1 narrative/metaphor archetypes excel with Qwen-Image-2.1 direct Structured Zone Briefs;
-        # D2/D3 quantitative, algebraic, tensor-shape, and proof archetypes default to Open-Hybrid (RGBA + exact SVG/DOM).
-        mode = "qwen-direct" if arch in ("editorial-story", "concept-comic") else "qwen-hybrid"
+    elif norm is not None:
+        mode = norm
+    else:
+        # Default for course-note production: dual-ab (generate BOTH Open-Hybrid & Open Bilingual DiT for human preference selection);
+        # also expose recommended_primary for single-image callers.
+        mode = "open-bilingual-dit" if arch in ("editorial-story", "concept-comic") else "open-hybrid"
     return {"archetype": arch, "mode": mode}
 
 
@@ -1107,7 +1128,23 @@ def _find_colab_kitchen() -> Path:
     raise RuntimeError("colab-kitchen not found; set COLAB_KITCHEN_ROOT")
 
 
-def run_colab_batch(manifest_path: Path, out_dir: Path, *, gpu: str | None = None, model: str = "auto", backend: str = "colab", chunk_size: int = 20) -> dict[str, Any]:
+def run_colab_batch(
+    manifest_path: Path,
+    out_dir: Path,
+    *,
+    gpu: str | None = None,
+    model: str = "auto",
+    backend: str = "colab",
+    batch_mode: str = "dual-ab",
+    chunk_size: int = 20,
+) -> dict[str, Any]:
+    """Batch-generate visuals on Colab GPU.
+
+    When `batch_mode == "dual-ab"` (the default for course notes), EVERY static visual spec generates BOTH:
+      1) `open-hybrid`       : Colab 4-channel RGBA spot emblem + Browser @2x precision SVG/DOM layout
+      2) `open-bilingual-dit`: Colab `Qwen/Qwen-Image-2.1` (or `Qwen-Image-2.1-Turbo`) end-to-end bilingual infographic
+    so both paradigms can be embedded side-by-side in `notes.json` for in-reading preference selection & DPO data collection.
+    """
     payload = json.loads(manifest_path.read_text(encoding="utf-8"))
     specs: list[dict[str, Any]] = payload["items"] if isinstance(payload, dict) else payload
     out_dir = out_dir.expanduser().resolve()
@@ -1116,10 +1153,9 @@ def run_colab_batch(manifest_path: Path, out_dir: Path, *, gpu: str | None = Non
     rgba_dir.mkdir(parents=True, exist_ok=True)
 
     img_reqs: list[Any] = []
-    plan: list[tuple[dict[str, Any], dict[str, Any]]] = []
-    has_direct = False
+    plan: list[tuple[dict[str, Any], dict[str, Any], str]] = []
+    has_bilingual_dit = False
 
-    # Lazy-load colab-kitchen only if we actually have Colab image requests (pure anim-loop or skip_rgba batches work standalone)
     OpenImageRequest = None
     OpenImageService = None
 
@@ -1138,23 +1174,31 @@ def run_colab_batch(manifest_path: Path, out_dir: Path, *, gpu: str | None = Non
     for sp in specs:
         compiled = compile_qwen_prompt(sp)
         if compiled["archetype"] == "anim-micro-loop":
-            compiled["mode"] = "anim-loop"
-            plan.append((sp, compiled))
+            plan.append((sp, compiled, "anim-loop"))
             continue
 
-        # Guardrail: never allow z-image-turbo to directly render full Chinese text infographics
-        eff_mode = compiled["mode"]
-        if model == "z-image-turbo" and eff_mode == "qwen-direct":
-            eff_mode = "qwen-hybrid"
-        compiled["mode"] = eff_mode
-        plan.append((sp, compiled))
+        item_mode = normalize_mode(sp.get("mode")) if sp.get("mode") else None
+        if batch_mode == "dual-ab" and item_mode in (None, "dual-ab"):
+            eff_mode = "dual-ab"
+        elif batch_mode in ("open-hybrid", "open-bilingual-dit"):
+            eff_mode = batch_mode
+        else:
+            eff_mode = item_mode or compiled["mode"]
 
-        if eff_mode == "qwen-direct":
+        if model == "z-image-turbo" and eff_mode == "open-bilingual-dit":
+            eff_mode = "open-hybrid"
+
+        plan.append((sp, compiled, eff_mode))
+
+        want_dit = eff_mode in ("dual-ab", "open-bilingual-dit")
+        want_rgba = eff_mode in ("dual-ab", "open-hybrid") and not sp.get("skip_rgba", False)
+
+        if want_dit:
             _ensure_kitchen()
-            has_direct = True
+            has_bilingual_dit = True
             img_reqs.append(
                 OpenImageRequest(
-                    id=f"{compiled['id']}__direct",
+                    id=f"{compiled['id']}__bilingual_dit",
                     prompt=compiled["direct_prompt"],
                     aspect_ratio=compiled["aspect_ratio"],
                     width=compiled["width"],
@@ -1164,7 +1208,7 @@ def run_colab_batch(manifest_path: Path, out_dir: Path, *, gpu: str | None = Non
                     transparent=False,
                 )
             )
-        elif eff_mode == "qwen-hybrid" and not sp.get("skip_rgba", False) and backend != "local":
+        if want_rgba and (backend == "colab" or want_dit):
             _ensure_kitchen()
             img_reqs.append(
                 OpenImageRequest(
@@ -1173,7 +1217,7 @@ def run_colab_batch(manifest_path: Path, out_dir: Path, *, gpu: str | None = Non
                     aspect_ratio="1:1",
                     width=768,
                     height=768,
-                    steps=int(sp.get("rgba_steps") or (9 if model in ("auto", "z-image-turbo") else (8 if "turbo" in model else 28))),
+                    steps=int(sp.get("rgba_steps") or (8 if "turbo" in model else 24)),
                     seed=int(sp.get("seed", 42)),
                     transparent=True,
                 )
@@ -1181,11 +1225,11 @@ def run_colab_batch(manifest_path: Path, out_dir: Path, *, gpu: str | None = Non
 
     open_run_meta: list[dict[str, Any]] = []
     generated_by_id: dict[str, Path] = {}
+    actual_hf_by_id: dict[str, str] = {}
     if img_reqs and OpenImageService is not None:
-        # If batch has full direct Chinese infographics and model=='auto', prefer Qwen-Image-2.1 family
-        eff_model = "qwen-image-2.1" if (model == "auto" and has_direct) else model
+        # In dual-ab or open-bilingual-dit mode, Qwen-Image-2.1 handles BOTH full bilingual infographics AND native 4-channel RGBA emblems in one model load!
+        eff_model = "qwen-image-2.1" if (model in ("auto", "z-image-turbo") and has_bilingual_dit) else model
         svc = OpenImageService()
-        # Proxy-safe sub-batching (<=20 images per Colab session pass) avoiding 60m tunnel expiry
         step_sz = max(1, int(chunk_size))
         for c_idx in range(0, len(img_reqs), step_sz):
             sub_reqs = img_reqs[c_idx : c_idx + step_sz]
@@ -1202,50 +1246,203 @@ def run_colab_batch(manifest_path: Path, out_dir: Path, *, gpu: str | None = Non
             )
             for row in res.manifest.get("outputs", []):
                 generated_by_id[row["id"]] = raw_out / row["image_rel_path"]
+                actual_hf_by_id[row["id"]] = row.get("hf_id") or eff_model
 
     results: list[dict[str, Any]] = []
-    for sp, compiled in plan:
+    ab_candidates: dict[str, Any] = {}
+
+    for sp, compiled, eff_mode in plan:
         sid = compiled["id"]
-        if compiled["mode"] == "anim-loop":
+        arch = compiled["archetype"]
+        if eff_mode == "anim-loop":
             target_gif = out_dir / (sp.get("out_name") or f"{sid}.gif")
             rep = render_anim_micro_loop(sp, target_gif)
             rep["mode"] = "anim-loop"
             results.append(rep)
             continue
 
-        target_png = out_dir / (sp.get("out_name") or f"{sid}.png")
-        if compiled["mode"] == "qwen-direct":
-            src_img = generated_by_id.get(f"{sid}__direct")
+        if eff_mode == "dual-ab":
+            # 1) Candidate A: Open-Hybrid (RGBA emblem + @2x precision SVG/DOM)
+            rgba_src = generated_by_id.get(f"{sid}__rgba")
+            rgba_local = None
+            if rgba_src and rgba_src.exists():
+                rgba_local = rgba_dir / f"{sid}_emblem.png"
+                shutil.copy2(rgba_src, rgba_local)
+            hyb_png = out_dir / f"{sid}-open-hybrid.png"
+            rep_hyb = render_spec_to_png(sp, hyb_png, rgba_path=rgba_local)
+            qa_hyb = run_visual_qa(hyb_png)
+
+            # 2) Candidate B: Open Bilingual DiT (Qwen-Image-2.1 / Turbo direct bilingual infographic)
+            dit_src = generated_by_id.get(f"{sid}__bilingual_dit")
+            if not dit_src or not dit_src.exists():
+                raise RuntimeError(f"Missing Open Bilingual DiT output for {sid}")
+            dit_png = out_dir / f"{sid}-open-bilingual-dit.png"
+            shutil.copy2(dit_src, dit_png)
+            qa_dit = run_visual_qa(dit_png)
+            dit_hf = actual_hf_by_id.get(f"{sid}__bilingual_dit", "Qwen/Qwen-Image-2.1")
+            hyb_hf = actual_hf_by_id.get(f"{sid}__rgba", "Qwen/Qwen-Image-2.1")
+
+            variants_meta = [
+                {
+                    "id": "open-hybrid",
+                    "label": "A · Open-Hybrid（开源 RGBA 插画 + @2x 精确矢量）",
+                    "raw_path": str(hyb_png),
+                    "model": f"{hyb_hf} RGBA + SVG/DOM @2x",
+                    "prompt": compiled["rgba_prompt"],
+                    "qa": qa_hyb,
+                    "problems": rep_hyb.get("problems", []),
+                },
+                {
+                    "id": "open-bilingual-dit",
+                    "label": f"B · Open Bilingual DiT（{dit_hf.split('/')[-1]} 端到端直出）",
+                    "raw_path": str(dit_png),
+                    "model": dit_hf,
+                    "prompt": compiled["direct_prompt"],
+                    "qa": qa_dit,
+                    "problems": qa_dit.get("issues", []),
+                },
+            ]
+            ab_candidates[sid] = {
+                "id": sid,
+                "archetype": arch,
+                "title": sp.get("title", ""),
+                "labels": sp.get("labels", []),
+                "seed": int(sp.get("seed", 42)),
+                "variants": variants_meta,
+            }
+            results.append(
+                {
+                    "id": sid,
+                    "archetype": arch,
+                    "mode": "dual-ab",
+                    "outputs": {"open-hybrid": str(hyb_png), "open-bilingual-dit": str(dit_png)},
+                    "variants": variants_meta,
+                    "problems": rep_hyb.get("problems", []),
+                }
+            )
+        elif eff_mode == "open-bilingual-dit":
+            target_png = out_dir / (sp.get("out_name") or f"{sid}.png")
+            src_img = generated_by_id.get(f"{sid}__bilingual_dit")
             if not src_img or not src_img.exists():
-                raise RuntimeError(f"Missing Colab open-image output for {sid}")
+                raise RuntimeError(f"Missing Open Bilingual DiT output for {sid}")
             shutil.copy2(src_img, target_png)
             qa = run_visual_qa(target_png)
             results.append(
                 {
                     "id": sid,
-                    "archetype": compiled["archetype"],
-                    "mode": "qwen-direct",
-                    "model": model,
+                    "archetype": arch,
+                    "mode": "open-bilingual-dit",
+                    "model": actual_hf_by_id.get(f"{sid}__bilingual_dit", model),
                     "output": str(target_png),
                     "problems": qa.get("issues", []),
                     "qa": qa,
                 }
             )
         else:
+            target_png = out_dir / (sp.get("out_name") or f"{sid}.png")
             rgba_src = generated_by_id.get(f"{sid}__rgba")
             rgba_local = None
             if rgba_src and rgba_src.exists():
                 rgba_local = rgba_dir / f"{sid}_emblem.png"
                 shutil.copy2(rgba_src, rgba_local)
             rep = render_spec_to_png(sp, target_png, rgba_path=rgba_local)
-            rep["mode"] = compiled["mode"]
-            rep["model"] = model if rgba_local else "deterministic"
+            rep["mode"] = "open-hybrid"
+            rep["model"] = actual_hf_by_id.get(f"{sid}__rgba", model) if rgba_local else "deterministic"
             rep["qa"] = run_visual_qa(target_png)
             results.append(rep)
 
-    summary = {"open_image_jobs": open_run_meta, "items": results}
+    if ab_candidates:
+        (out_dir / "ab_candidates_manifest.json").write_text(
+            json.dumps({"schema": "open_infographics.ab_candidates/v2", "items": ab_candidates}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    summary = {"batch_mode": batch_mode, "open_image_jobs": open_run_meta, "items": results}
     (out_dir / "infographic_report.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     return summary
+
+
+def ingest_preferences(jsonl_paths: list[Path], store_dir: Path) -> dict[str, Any]:
+    """Ingest exported in-note reading preference JSONL files into a deduplicated master dataset + DPO prompt pairs."""
+    store_dir = store_dir.expanduser().resolve()
+    store_dir.mkdir(parents=True, exist_ok=True)
+    master_p = store_dir / "preferences_master.jsonl"
+    dpo_p = store_dir / "dpo_prompt_pairs.jsonl"
+
+    by_key: dict[str, dict[str, Any]] = {}
+    if master_p.exists():
+        for line in master_p.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                row = json.loads(line)
+                k = f"{row.get('note_id') or row.get('note_title', '')}::{row.get('ref', '')}"
+                by_key[k] = row
+
+    added_or_updated = 0
+    for jp in jsonl_paths:
+        for line in jp.expanduser().read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            k = f"{row.get('note_id') or row.get('note_title', '')}::{row.get('ref', '')}"
+            by_key[k] = row
+            added_or_updated += 1
+
+    ordered = list(by_key.values())
+    master_p.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in ordered) + ("\n" if ordered else ""), encoding="utf-8")
+
+    dpo_rows = []
+    for r in ordered:
+        choice = r.get("choice")
+        vmap = {v.get("id"): v for v in (r.get("variants") or []) if isinstance(v, dict)}
+        if choice in ("open-hybrid", "open-bilingual-dit") and "open-hybrid" in vmap and "open-bilingual-dit" in vmap:
+            other = "open-bilingual-dit" if choice == "open-hybrid" else "open-hybrid"
+            dpo_rows.append(
+                {
+                    "note_title": r.get("note_title", ""),
+                    "ref": r.get("ref", ""),
+                    "archetype": r.get("archetype", ""),
+                    "labels": r.get("labels", []),
+                    "chosen_paradigm": choice,
+                    "chosen_model": vmap[choice].get("model", ""),
+                    "chosen_prompt": vmap[choice].get("prompt", ""),
+                    "rejected_paradigm": other,
+                    "rejected_model": vmap[other].get("model", ""),
+                    "rejected_prompt": vmap[other].get("prompt", ""),
+                    "reason_tags": r.get("reason_tags", []),
+                    "reason_text": r.get("reason_text", ""),
+                    "timestamp": r.get("timestamp", ""),
+                }
+            )
+    dpo_p.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in dpo_rows) + ("\n" if dpo_rows else ""), encoding="utf-8")
+    rep = summarize_preferences(store_dir)
+    rep["ingested_rows"] = added_or_updated
+    rep["master_path"] = str(master_p)
+    rep["dpo_pairs_path"] = str(dpo_p)
+    return rep
+
+
+def summarize_preferences(store_dir: Path) -> dict[str, Any]:
+    store_dir = store_dir.expanduser().resolve()
+    master_p = store_dir / "preferences_master.jsonl"
+    rows = [json.loads(ln) for ln in master_p.read_text(encoding="utf-8").splitlines() if ln.strip()] if master_p.exists() else []
+    counts: dict[str, int] = {"open-hybrid": 0, "open-bilingual-dit": 0, "both-good": 0, "both-bad": 0}
+    by_arch: dict[str, dict[str, int]] = {}
+    tag_counts: dict[str, int] = {}
+    for r in rows:
+        ch = str(r.get("choice", ""))
+        if ch in counts:
+            counts[ch] += 1
+        arch = r.get("archetype") or "unspecified"
+        by_arch.setdefault(arch, {"open-hybrid": 0, "open-bilingual-dit": 0, "both-good": 0, "both-bad": 0})
+        if ch in by_arch[arch]:
+            by_arch[arch][ch] += 1
+        for tg in r.get("reason_tags") or []:
+            tag_counts[str(tg)] = tag_counts.get(str(tg), 0) + 1
+    return {
+        "total_annotations": len(rows),
+        "overall_choices": counts,
+        "by_archetype": by_arch,
+        "top_reason_tags": dict(sorted(tag_counts.items(), key=lambda kv: -kv[1])),
+    }
 
 
 def main() -> int:
@@ -1255,11 +1452,11 @@ def main() -> int:
     c_cls = sub.add_parser("classify", help="Classify visual-spec.json into one of 18 archetypes + recommended mode")
     c_cls.add_argument("--spec", type=Path, required=True)
 
-    c_pr = sub.add_parser("prompt", help="Compile zero-hallucination Structured Zone Design Brief for Qwen-Image-2.1")
+    c_pr = sub.add_parser("prompt", help="Compile zero-hallucination Structured Zone Design Brief for Open Bilingual DiT")
     c_pr.add_argument("--spec", type=Path, required=True)
     c_pr.add_argument("--plain", action="store_true")
 
-    c_rn = sub.add_parser("render", help="Render @2x Retina PNG (or .gif) with optional RGBA emblem + DOM QA")
+    c_rn = sub.add_parser("render", help="Render @2x Retina PNG (or .gif) via Open-Hybrid SVG/DOM + QA")
     c_rn.add_argument("--spec", type=Path, required=True)
     c_rn.add_argument("--out", type=Path, required=True)
     c_rn.add_argument("--rgba", type=Path, default=None)
@@ -1274,13 +1471,19 @@ def main() -> int:
     c_qa.add_argument("--expect-animated", action="store_true")
     c_qa.add_argument("--filmstrip", type=Path, default=None)
 
-    c_cb = sub.add_parser("colab-batch", help="Batch-generate on Colab GPU (Qwen-Image-2.1 / Z-Image RGBA) + composite @2x + QA")
+    c_cb = sub.add_parser("colab-batch", help="Batch-generate BOTH Open-Hybrid & Open Bilingual DiT on Colab GPU + QA")
     c_cb.add_argument("--manifest", type=Path, required=True)
     c_cb.add_argument("--out-dir", type=Path, required=True)
+    c_cb.add_argument("--mode", type=str, default="dual-ab", choices=("dual-ab", "auto-single", "open-hybrid", "open-bilingual-dit"))
     c_cb.add_argument("--gpu", type=str, default=None)
-    c_cb.add_argument("--model", type=str, default="auto", help="auto, qwen-image-2.1, qwen-image-2.1-turbo, or z-image-turbo (RGBA emblems only)")
+    c_cb.add_argument("--model", type=str, default="auto", help="auto (Qwen-Image-2.1 on L4/A100, Qwen-Image-2.1-Turbo on T4), qwen-image-2.1, qwen-image-2.1-turbo")
     c_cb.add_argument("--backend", type=str, default="colab", choices=("colab", "local"))
     c_cb.add_argument("--chunk-size", type=int, default=20)
+
+    c_pf = sub.add_parser("prefs", help="Ingest or summarize human visual A/B preference annotations from course notes")
+    c_pf.add_argument("action", choices=("ingest", "report"))
+    c_pf.add_argument("--jsonl", type=Path, nargs="*", default=[])
+    c_pf.add_argument("--store", type=Path, default=Path.home() / "learning-machine" / "visual-preferences")
 
     args = ap.parse_args()
     if args.cmd == "classify":
@@ -1308,8 +1511,24 @@ def main() -> int:
         print(json.dumps(rep, ensure_ascii=False, indent=2))
         return 0 if rep.get("passed") else 1
     if args.cmd == "colab-batch":
-        rep = run_colab_batch(args.manifest, args.out_dir, gpu=args.gpu, model=args.model, backend=args.backend, chunk_size=args.chunk_size)
+        rep = run_colab_batch(
+            args.manifest,
+            args.out_dir,
+            gpu=args.gpu,
+            model=args.model,
+            backend=args.backend,
+            batch_mode=args.mode,
+            chunk_size=args.chunk_size,
+        )
         print(json.dumps(rep, ensure_ascii=False, indent=2))
+        return 0
+    if args.cmd == "prefs":
+        if args.action == "ingest":
+            if not args.jsonl:
+                raise SystemExit("Pass --jsonl <exported-preferences.jsonl> ...")
+            print(json.dumps(ingest_preferences(args.jsonl, args.store), ensure_ascii=False, indent=2))
+        else:
+            print(json.dumps(summarize_preferences(args.store), ensure_ascii=False, indent=2))
         return 0
     return 1
 

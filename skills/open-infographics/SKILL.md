@@ -24,15 +24,18 @@ description: 【严格限定科技与教育教学场景】跨 Coding Agent（Ant
 
 ---
 
-## 一、核心认知复杂度路由法则（源自 112 幅实测的核心铁律）
+## 一、双范式同题并生与人类偏好飞轮（默认 `dual-ab` 策略）
 
-实证评测揭示了纯扩散模型的**「优雅幻觉（Hallucinated Elegance）」**：端到端生图模型在单概念直觉图（`D1`）上极具亲和力，但在多组件耦合与离散数学守恒题（`D2 / D3`）上极易「画得极美但算错格子、画歪坐标或融化小字」。因此必须按**认知复杂度（`D1 / D2 / D3`）**执行三路引擎分工：
+在 `SciEduVisBench-2026`（32 任务 / 112 作品）评测中，两大开源技术路线得分高度接近且风格互补：
+1. **`open-hybrid`（`Open-Hybrid v2`，实测 `95.3 / 100`）**：Colab 开源模型（`Qwen-Image-2.1` / `Z-Image-Turbo`）生成无字 4 通道原生透明主题插画（`RGBA`）+ 本地无头 Chrome `@2x` 精确绘制 SVG/DOM 坐标、公式与中文标签——**结构、刻度与文字 100% 零误差**。
+2. **`open-bilingual-dit`（`Open Bilingual DiT`，实测 `94.7 / 100`、`D1` `97.1`）**：Colab `L4 / A100` 上调用原生双语旗舰 **`Qwen/Qwen-Image-2.1`**（T4 自动切 8 步 **`Qwen-Image-2.1-Turbo`**）根据结构化分区设计简报端到端直出完整图文海报——**构图有机、故事感与插画气韵更强**。
 
-| 引擎模式 (`mode`) | 底层开源模型与分工 | 适用认知难度与任务特征 | 严苛护栏（违反必翻车） |
-| :--- | :--- | :--- | :--- |
-| **`qwen-hybrid`**<br>*(默认主力 · 实测 95.3/100)* | Colab 开源模型（`Z-Image-Turbo` 9步极速或 `Qwen-Image-2.1`）**只生成无文字的 4 通道原生透明主题插画/3D 图标（`RGBA`）** + 本地无头 Chrome `@2x` 精确绘制 SVG/HTML5 坐标、公式与中文标签 | **`D2 / D3` 高精度任务（占笔记配图 80%）**：双闭环架构、张量维度 `[B,H,T,d_k]`、色彩绑定公式、时序因果、注意力矩阵、Roofline、Pareto 前沿、Bento 看板、量化曲线、无字几何证明、分步演算 `Δ`、纠偏/Frayer 边界卡 | `rgba_prompt` **严禁要求模型在图标内写字**；所有文字与数字 100% 由浏览器矢量层从 `labels` 精确排版。 |
-| **`qwen-direct`**<br>*(D1 叙事直出 · 实测 D1 97.1/100)* | Colab `L4 / A100` 上调用原生双语旗舰 **`Qwen/Qwen-Image-2.1`**（32–36步）或 **`Qwen-Image-2.1-Turbo`**（8步）端到端直出完整图文信息图 | **`D1` 空间叙事与视觉隐喻（占笔记配图 15%）**：课程全景地图 `editorial-story`、4 格概念漫画 `concept-comic`、低密度定性心法故事图 | 1. 必须用 `open-infographics prompt` 编译**结构化分区简报**，严禁塞入未清洗正文散点数字；<br>2. 标签控制在 `<= 12` 条短词；<br>3. **严禁用 `Z-Image-Turbo` 直出中文图**（6B 模型在 `D3` 汉字笔画会粘连融化，系统已自动拦截并路由至 `Qwen-Image-2.1` 家族）。 |
-| **`anim-loop`**<br>*(动态微演示 · 实测 97+/100)* | 2x 超采样同步状态画布 / Colab `Manim CE`（配 `Noto Sans CJK SC`），生成 4–6s 无缝循环 `.gif` + `2×2` 分镜检视条 | **瞬态过程与参数演化（占笔记配图 5%）**：BPE/KV-Cache 算法步进、Softmax 温度 $T$ 连续扫描、协议握手与提示注入安全拦截 `anim-micro-loop` | **严禁用纯文生视频模型（如 `Wan2.1`）生成教学动图**（文字全为不可读乱码且坐标轴漂移）；必须保持静止空间锚点、变换前聚光灯高亮与末帧 `≥ 0.8s` 静止驻留。 |
+### 默认生产策略：`--mode dual-ab`（两版同生、同插笔记、阅读选优）
+后续制作课堂笔记时，**默认不再二选一，而是对每个静态图解同时生成 `open-hybrid` 与 `open-bilingual-dit` 两版并同时嵌入笔记网页**：
+- **生成端零额外开机开销**：同一个 Colab `Qwen-Image-2.1` 会话在一次挂载中同时产出 `RGBA` 透明插画徽章（供 `open-hybrid` 合成）与端到端双语直出大图（`open-bilingual-dit`），自动输出 `ab_candidates_manifest.json`（完整记录两版的模型、Prompt、范式与 QA 指标）。
+- **阅读端顺手选优（Human-in-the-Loop）**：通过 `illustrate.py fit-ab` 写入 `notes.json` 的 `visual.variants` 后，笔记网页每个知识点图解原生提供 **「并排对比 / 单看 A / 单看 B」** 以及 **「选 A / 选 B / 快捷理由标签 / 一句话微调建议」**（实时保存在浏览器 `localStorage`，顶部栏一键导出 `.jsonl`）。
+- **数据飞轮闭环（Prompt 迭代 & DPO 微调）**：运行 `open-infographics prefs ingest --jsonl ~/Downloads/*-visual-preferences.jsonl` 即可将阅读反馈去重合入 `~/learning-machine/visual-preferences/preferences_master.jsonl`，自动编译出 `(spec, archetype, chosen_prompt, rejected_prompt, reason_tags, reason_text)` 格式的 **`dpo_prompt_pairs.jsonl`**，并通过 `open-infographics prefs report` 查看各范式真实人类胜率与高频扣分标签！
+- **动态微演示（`anim-micro-loop`）护栏**：4–6s 教学循环微动图始终采用程序化同步画布或 Colab `Manim CE`（固定空间锚点 + 变换前聚光灯提示 + 末帧 `≥ 1.0s` 静止驻留），严禁使用 `Wan2.1` 等纯视频扩散模型（文字会乱码）或 6B `Z-Image-Turbo` 直出含中文大图。
 
 ---
 
@@ -76,31 +79,43 @@ description: 【严格限定科技与教育教学场景】跨 Coding Agent（Ant
   open-infographics classify --spec <run>/visuals/spec-s03.json
   ```
 
-### 第 3 步：一键调度 Colab 开源模型批量出图 + `@2x` 合成 + 自动像素质检
+### 第 3 步：一键调度 Colab 双范式同题生图（`--mode dual-ab`）+ `@2x` 合成 + 自动质检
 ```bash
 open-infographics colab-batch \
   --manifest <run>/visuals/batch.json \
   --out-dir <run>/visuals/raw \
+  --mode dual-ab \
   --model auto
 ```
 - **后台自动完成了什么**：
-  1. 自动连接本机已授权的 Google Colab 会话池（任务跑完 `finally` 块自动销毁会话，确保 **0 台残留计费机器**；若总图数 `> 20` 张，自动按 20 张安全切片防 60 分钟代理断连）；
-  2. 对 `qwen-direct` 条目调用 `Qwen/Qwen-Image-2.1`（L4/A100 无缝全帧 VAE 解码，消除拼接竖纹；T4 自动切换 8 步 `Qwen-Image-2.1-Turbo`）；
-  3. 对 `qwen-hybrid` 条目调用开源模型生成 4 通道透明主题徽章（`rgba_assets/*_emblem.png`），随即唤起本机无头 Chrome 按 `@2x` Retina 合成精确 SVG/DOM 并检验零水平溢出；
-  4. 对 `anim-micro-loop` 条目直接生成循环 `.gif` 与 `2×2` 分镜检视条 `*_filmstrip.jpg`；
-  5. 对每张产出自动执行 Tier-1 视觉遥测（`p99/p01 ≥ 4.5` 纸墨对比度、`1.5%` 边缘零贴边裁切、非静止伪动图），汇总写入 `<run>/visuals/raw/infographic_report.json`。
-- *离线 / 无 Colab 兜底*：若当前无网络或用户要求纯本地运行，加 `--backend local`（或单张运行 `open-infographics render --spec spec.json --out raw-s03.png`）即可零云端开销出图。
+  1. 自动连接本机已授权的 Google Colab 会话池（任务跑完自动销毁会话，确保 **0 台残留计费机器**；若请求数 `> 20` 张自动安全切片防 60 分钟代理断连）；
+  2. 在**同一个 Colab `Qwen-Image-2.1`（或 T4 `Qwen-Image-2.1-Turbo`）会话**中，为每个条目同时产出：
+     - **`<id>-open-hybrid.png`**：开源模型 4 通道透明主题徽章（`rgba_assets/*_emblem.png`）+ 本地无头 Chrome `@2x` 精确 SVG/DOM 排版；
+     - **`<id>-open-bilingual-dit.png`**：`Qwen-Image-2.1` 按结构化分区简报端到端直出的完整双语信息图；
+  3. 对 `anim-micro-loop` 条目生成循环 `.gif` 与 `2×2` 分镜检视条 `*_filmstrip.jpg`；
+  4. 对每张产出执行 Tier-1 视觉遥测（`p99/p01 ≥ 4.5` 纸墨对比度、`1.5%` 边缘零裁切、非静止伪动图），汇总写入 `<run>/visuals/raw/infographic_report.json` 与 `<run>/visuals/raw/ab_candidates_manifest.json`。
+- *单范式可选*：若某次任务用户明确只想要其中一种，可显式传 `--mode open-hybrid` 或 `--mode open-bilingual-dit`；离线兜底可加 `--backend local`。
 
-### 第 4 步：Agent 逐张视觉复核（必须用视觉读图工具看一眼！）
-- 先检查 `infographic_report.json` 中所有条目的 `problems` 为空且 `qa.passed == true`；
-- 再用 Agent 自身的读图工具（Antigravity 的 `read_file` / Claude Code 的 `Read` / Codex & Cursor 的图像读取）**逐张打开生成的 PNG（动图打开对应的 `*_filmstrip.jpg` 四帧分镜图）目视核验**：确认无中英错别字、无 `☒` 缺字方块、因果箭头方向与笔记完全一致。
+### 第 4 步：Agent 逐张视觉复核（两版都要用读图工具看一眼！）
+- 先检查 `infographic_report.json` 中各条目的 `problems` 为空且 `qa.passed == true`；
+- 再用 Agent 自身的读图工具（Antigravity 的 `read_file` / Claude Code 的 `Read` / Codex & Cursor 的图像读取）**打开两版 PNG（动图打开 `*_filmstrip.jpg`）目视核验**：确认因果方向与笔记一致、无 `☒` 缺字方块（若 `open-bilingual-dit` 偶发细微笔误可保留作真实 A/B 样本供用户在阅读中标注，或调 `seed` 重跑该张）。
 
-### 第 5 步：压缩适配写入课堂笔记（并可零成本复用到学习卡片）
-- 若在 `baocut-course-notes` 流程中：
-  - 静态图调用 `python3 ~/.agents/skills/baocut-course-notes/scripts/illustrate.py fit --in <run>/visuals/raw/s03.png --out <run>/visuals/s03.jpg --max 1600` 压缩至 `< 1.5 MB`；
-  - 循环微动图直接复制 `.gif` 至 `<run>/visuals/s05.gif`；
-  - 写入 `notes.json` 对应小节的 `visual` 字段（`path`, `alt`, `refs`, `labels`）。
-- 若后续继续用 `book-mechanism-cards` 制作机制学习卡：直接在卡片 JSON 中填写 `"reuse_visual": "<run>/visuals/s03.jpg"`，横版 `16:9 / 4:3` 高清图可直接无损嵌入 `1440px @2x` 学习卡！
+### 第 5 步：一键双版压缩并嵌入课堂笔记 + 偏好数据回流飞轮
+- **一键把两版同时插入 `notes.json`**：
+  ```bash
+  python3 ~/.agents/skills/baocut-course-notes/scripts/illustrate.py fit-ab \
+    --notes <run>/notes.json \
+    --raw-dir <run>/visuals/raw \
+    --out-dir <run>/visuals
+  ```
+  自动把 `open-hybrid` 与 `open-bilingual-dit` 双图压缩至百 KB 级并写入各节 `visual.variants`（包含各自模型名与 Prompt 元数据），随后 `course_notes.py render` 生成自带 **并排对比 + 顺手选优 + 理由标注** 的笔记 HTML！
+- **回收用户阅读偏好，驱动 Prompt 优化与 DPO 微调**：
+  用户在阅读笔记时点击顶部「导出偏好 (.jsonl)」后，运行：
+  ```bash
+  open-infographics prefs ingest --jsonl ~/Downloads/*-visual-preferences.jsonl
+  open-infographics prefs report
+  ```
+  即可汇总各视觉范式下 `open-hybrid` vs `open-bilingual-dit` 的真实人类胜率、高频原因标签，并持续生成 `~/learning-machine/visual-preferences/dpo_prompt_pairs.jsonl` 微调训练集。
 
 ---
 

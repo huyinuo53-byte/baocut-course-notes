@@ -67,7 +67,7 @@
 ## 图片
 
 - 原帧和讲义图：run 目录内的 PNG/JPEG/WebP，必须有 caption。`video_frame.time` 是实际截帧秒数，落在节区间内；`pdf_page` 必填 `source_label` 和物理页 `page`，不写 `time`，`related_time` 只作讲解导航。印刷页号写在 caption，不覆盖 `page`。
-- 图解：run 目录内的 `.svg`，必须有 `alt`。以 `<img>` 内嵌，SVG 里的脚本与外链不会执行。
+- 图解：run 目录内的 `.svg` 或 `.png/.jpg/.webp/.gif`，必须有 `alt`（位图还须提供可见文字清单 `labels`）。支持双范式同题对比字段 `visual.variants`（列表，至少 2 项，如 `[{"id": "open-hybrid", "label": "...", "path": "visuals/s03-open-hybrid.jpg", "model": "...", "prompt": "..."}, {"id": "open-bilingual-dit", ...}]`），页面自动渲染并排/单图切换器与阅读内嵌偏好标注栏，方便读者在阅读时选优并导出微调数据。以 `<img>` 内嵌，SVG 里的脚本与外链不会执行。
 - 没有值得放的画面可以 `frames: []`，不为凑数插图。
 
 ## 运行目录

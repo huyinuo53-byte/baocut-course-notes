@@ -26,7 +26,42 @@ class InfographicStudioTest(unittest.TestCase):
         self.assertEqual(st.classify_spec({"misconception": {"title": "Trap"}})["archetype"], "refutation-boundary")
         self.assertEqual(st.classify_spec({"frames": [{"phase": "S1", "items": ["a", "b"]}]})["mode"], "anim-loop")
         res = st.classify_spec({"title": "工程心法", "labels": ["工程心法", "先做评测"]})
-        self.assertEqual(res, {"archetype": "editorial-story", "mode": "qwen-direct"})
+        self.assertEqual(res, {"archetype": "editorial-story", "mode": "open-bilingual-dit"})
+        # Legacy mode aliases remain normalized seamlessly
+        self.assertEqual(st.classify_spec({"title": "A", "mode": "qwen-hybrid"})["mode"], "open-hybrid")
+        self.assertEqual(st.classify_spec({"title": "B", "mode": "qwen-direct"})["mode"], "open-bilingual-dit")
+
+    def test_preference_ingestion_and_dpo_pair_compilation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exported = root / "sample-prefs.jsonl"
+            row = {
+                "schema": "open_infographics.human_pref/v1",
+                "note_title": "CS329Z 第13讲",
+                "course": "CS329Z",
+                "ref": "s3",
+                "archetype": "tensor-shape-flow",
+                "labels": ["GQA", "[B, 32, 1, 128]"],
+                "choice": "open-hybrid",
+                "reason_tags": ["结构/数字更准", "另一方有错字/幻觉"],
+                "reason_text": "Hybrid 矩阵维度完全准确；Bilingual DiT 配色舒服但把 128 写成了 120",
+                "variants": [
+                    {"id": "open-hybrid", "model": "Qwen-Image-2.1 RGBA + SVG @2x", "prompt": "rgba emblem prompt"},
+                    {"id": "open-bilingual-dit", "model": "Qwen/Qwen-Image-2.1", "prompt": "direct zone brief"},
+                ],
+                "timestamp": "2026-12-08T06:00:00Z",
+            }
+            exported.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
+            store = root / "pref_store"
+            rep = st.ingest_preferences([exported], store)
+            self.assertEqual(rep["total_annotations"], 1)
+            self.assertEqual(rep["overall_choices"]["open-hybrid"], 1)
+            self.assertEqual(rep["by_archetype"]["tensor-shape-flow"]["open-hybrid"], 1)
+            dpo_lines = (store / "dpo_prompt_pairs.jsonl").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(dpo_lines), 1)
+            pair = json.loads(dpo_lines[0])
+            self.assertEqual(pair["chosen_paradigm"], "open-hybrid")
+            self.assertEqual(pair["rejected_paradigm"], "open-bilingual-dit")
 
     def test_prompt_excludes_unlisted_numbers_and_keeps_labels(self):
         spec = {
