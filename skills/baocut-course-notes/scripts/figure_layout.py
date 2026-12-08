@@ -31,6 +31,7 @@ MID_BUILD = re.compile(r'尚未|还没|此时只|只显示|逐步|分步|动画�
 # "视频 56:18 原帧：", "视频 1282 秒的 ", "视频68:33.643：", "02:24 ": the video moment, which a deck page does not have
 VIDEO_PREFIX = re.compile(r'^(?:视频\s*[\d:.]+\s*(?:秒)?\s*(?:的|原帧|画面)?\s*[：:]?|\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?)\s*')
 CONTAIN, MIN_INK = 0.95, 0.01
+NOTE_WEIGHT = 0.8
 TOKEN = re.compile(r'([penfx])(\d+)(?::(\d+))?')
 
 
@@ -165,7 +166,9 @@ def interleave(note, log, threshold=0.12):
         def score(cap, a):
             g = grams(cap)
             tot = sum(idf.get(w, math.log(1 + len(texts))) for w in g) or 1
-            return sum(idf[w] for w in g & texts[a]) / tot
+            # an editor note often restates the slide, but the reader wants the figure beside the lecture's own text
+            # (CS329Z L09 s4: the OPRO table scored 0.40 on the note, 0.36 on the paragraph about it)
+            return sum(idf[w] for w in g & texts[a]) / tot * (NOTE_WEIGHT if rest[anchors[a]][0] == 'n' else 1.0)
 
         # where the writer put each figure: after the last text item before it (-1: before all text)
         default, seen = [], 0
